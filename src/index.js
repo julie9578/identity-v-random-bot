@@ -5,7 +5,21 @@ const path = require('node:path');
 const { Client, Events, GatewayIntentBits, EmbedBuilder } = require('discord.js');
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
-const characterGroups = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+let characterGroups;
+
+try {
+  characterGroups = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+} catch (error) {
+  console.error('characters.json을 읽지 못했습니다. JSON 문법을 확인해 주세요.', error.message);
+  process.exit(1);
+}
+
+for (const group of ['survivor', 'hunter']) {
+  if (!Array.isArray(characterGroups[group]) || characterGroups[group].length === 0) {
+    console.error(`characters.json에 ${group} 캐릭터 목록이 없거나 비어 있습니다.`);
+    process.exit(1);
+  }
+}
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -15,6 +29,7 @@ client.once(Events.ClientReady, (readyClient) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
+  if (interaction.commandName !== '랜덤') return;
 
   const group = interaction.options.getString('진영', true);
   const characters = characterGroups[group];
