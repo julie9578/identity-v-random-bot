@@ -1,0 +1,55 @@
+# AGENTS.md
+
+## 프로젝트 개요
+
+- 한국어 Discord 봇으로 `/랜덤` 명령에 생존자 또는 감시자 캐릭터를 무작위 추천합니다.
+- 실행 환경: Node.js 20 이상, CommonJS, `discord.js` v14, `dotenv`.
+- 저장소: `julie9578/identity-v-random-bot` (private, 기본 브랜치 `main`).
+
+## 구조
+
+- `src/index.js`: Discord Gateway 연결과 `/랜덤` 응답 처리
+- `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
+- `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
+- `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외 검사
+- `.env.example`: 필요한 환경변수 이름의 템플릿
+- `.env`: 실제 Discord 자격 증명. 로컬 전용이며 절대 읽어 출력하거나 커밋하지 않습니다.
+
+## 개발 및 검증
+
+PowerShell에서 프로젝트 루트로 이동한 다음:
+
+```powershell
+npm.cmd install
+npm.cmd test
+npm.cmd run check
+```
+
+`npm.cmd test`는 Discord 계정/네트워크에 접속하지 않는 로컬 harness입니다. 명령 정의와 캐릭터 JSON, 두 JS 파일 문법, `.gitignore`의 비밀/로그 제외를 확인합니다.
+
+Discord 작업은 명시적으로 필요하고 사용자가 제공한 설정이 유효할 때만 수행합니다:
+
+```powershell
+npm.cmd run register-commands
+npm.cmd start
+```
+
+실제 Discord 로그인을 할 필요가 없다면 봇 프로세스를 시작하지 않습니다. `.env`의 토큰은 명령줄 인수, 로그, 채팅, 테스트 산출물에 절대로 기록하지 않습니다.
+
+## 변경 규칙
+
+- 기존 CommonJS 스타일과 프로젝트 의존성을 유지합니다. 새 라이브러리는 먼저 필요성을 검토합니다.
+- 캐릭터 데이터는 `characters.json`의 `{ "name": "...", "image": "" }` 구조를 유지합니다. 진영 키는 `survivor`, `hunter`입니다.
+- 랜덤 동작은 입력된 진영의 배열만 대상으로 합니다. 사용자 데이터가 잘못되었거나 빈 경우 명확히 실패하도록 합니다.
+- 이미지는 선택 사항입니다. URL이 있으면 HTTP(S)만 허용하고, 없거나 잘못된 URL이면 이름 추천은 계속 작동하도록 유지합니다.
+- 테스트 harness는 실제 Discord API나 비밀값 없이 실행 가능해야 합니다.
+- README의 사용자용 단계와 harness 검증을 코드 변경에 맞춰 함께 갱신합니다.
+- `.env`, 토큰, `node_modules`, `bot.log`, `bot-error.log`를 스테이징하지 않습니다. 커밋 전 아래를 확인합니다.
+
+```powershell
+git status --short
+git diff --cached --name-only
+git diff --cached --check
+```
+
+- Discord 봇 토큰은 비밀번호처럼 취급합니다. 이미 노출됐을 가능성이 있으면 Developer Portal에서 폐기·재발급하고 안전하게 `.env`에만 저장합니다.

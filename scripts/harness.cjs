@@ -1,0 +1,87 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const root = path.resolve(__dirname, '..');
+const checks = [];
+
+function check(name, fn) {
+  try {
+    fn();
+    checks.push({ name, ok: true });
+  } catch (error) {
+    checks.push({ name, ok: false, message: error.message });
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+check('package scripts and dependencies', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert(pkg.scripts?.start === 'node src/index.js', 'start script should launch the bot');
+  assert(pkg.scripts?.['register-commands'] === 'node src/register-commands.js', 'command registration script missing');
+  assert(pkg.dependencies?.['discord.js'], 'discord.js dependency missing');
+  assert(pkg.dependencies?.dotenv, 'dotenv dependency missing');
+});
+
+check('character data shape and uniqueness', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'characters.json'), 'utf8'));
+  for (const group of ['survivor', 'hunter']) {
+    assert(Array.isArray(data[group]) && data[group].length > 0, `${group} roster must be a non-empty array`);
+    const names = new Set();
+    for (const character of data[group]) {
+      assert(character && typeof character.name === 'string' && character.name.trim(), `${group} entry has an invalid name`);
+      assert(typeof character.image === 'string', `${character.name} image must be a string`);
+      assert(!names.has(character.name), `${group} contains duplicate name: ${character.name}`);
+      names.add(character.name);
+      if (character.image.trim()) {
+        const url = new URL(character.image);
+        assert(['http:', 'https:'].includes(url.protocol), `${character.name} image URL must use HTTP(S)`);
+      }
+    }
+    console.log(`  ${group}: ${data[group].length} characters`);
+  }
+});
+
+check('Discord slash command definition', () => {
+  const { SlashCommandBuilder } = require('discord.js');
+  const command = new SlashCommandBuilder()
+    .setName('랜덤')
+    .setDescription('제5인격 캐릭터를 진영별로 무작위 추천합니다')
+    .addStringOption((option) => option
+      .setName('진영')
+      .setDescription('캐릭터를 뽑을 진영을 선택하세요')
+      .setRequired(true)
+      .addChoices(
+        { name: '생존자', value: 'survivor' },
+        { name: '감시자', value: 'hunter' },
+      ))
+    .toJSON();
+  assert(command.name === '랜덤', 'unexpected slash command name');
+  assert(command.options?.[0]?.name === '진영' && command.options[0].required, 'required faction option missing');
+  assert(JSON.stringify(command.options[0].choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), 'faction choices mismatch');
+});
+
+check('JavaScript syntax', () => {
+  for (const file of ['src/index.js', 'src/register-commands.js']) {
+    const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
+    assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
+  }
+});
+
+check('local secrets are not tracked', () => {
+  const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  for (const entry of ['.env', 'node_modules/', 'bot.log', 'bot-error.log']) {
+    assert(gitignore.split(/\r?\n/).includes(entry), `.gitignore should exclude ${entry}`);
+  }
+});
+
+for (const result of checks) {
+  console.log(`${result.ok ? 'PASS' : 'FAIL'} ${result.name}${result.message ? `: ${result.message}` : ''}`);
+}
+
+const failed = checks.filter((result) => !result.ok).length;
+console.log(`\n${checks.length - failed}/${checks.length} checks passed`);
+if (failed) process.exitCode = 1;

@@ -6,7 +6,9 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "register-commands": "node src/register-commands.js"
+    "register-commands": "node src/register-commands.js",
+    "test": "node scripts/harness.cjs",
+    "check": "node scripts/harness.cjs"
   },
   "engines": {
     "node": ">=20"
