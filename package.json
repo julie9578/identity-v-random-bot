@@ -1,0 +1,18 @@
+{
+  "name": "identity-v-random-character-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "한국어로 제5인격 캐릭터를 무작위 추천하는 디스코드 봇",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "register-commands": "node src/register-commands.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.25.1",
+    "dotenv": "^16.6.1"
+  }
+}
