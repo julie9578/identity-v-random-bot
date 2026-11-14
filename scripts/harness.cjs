@@ -96,6 +96,17 @@ check('deployment configuration', () => {
   assert(workflow.includes('node-version: 20'), 'CI should use Node 20');
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
+
+  const systemd = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-random-bot.service'), 'utf8');
+  assert(systemd.includes('Restart=always'), 'Oracle VM service should restart the bot after exit');
+  assert(systemd.includes('EnvironmentFile=/etc/identity-v-random-bot.env'), 'systemd should read private env file');
+  assert(!systemd.includes('DISCORD_TOKEN='), 'systemd unit must not contain a Discord token');
+
+  for (const script of ['setup.sh', 'update.sh']) {
+    const content = fs.readFileSync(path.join(root, 'deploy', 'oracle', script), 'utf8');
+    assert(content.includes('#!/usr/bin/env bash') && content.includes('set -euo pipefail'), `${script} must fail on shell errors`);
+    assert(!/DISCORD_TOKEN\s*=\s*[^\s$]/.test(content), `${script} must not contain a literal token`);
+  }
 });
 
 for (const result of checks) {

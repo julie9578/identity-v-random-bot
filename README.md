@@ -55,7 +55,64 @@
 
 토큰은 비밀번호와 같으므로 다른 사람에게 공유하거나 공개 저장소에 올리지 마세요. `.env`는 Git에서 제외됩니다. 토큰이 노출되었다면 개발자 포털에서 재발급하세요. 봇을 계속 온라인으로 두려면 항상 켜져 있는 컴퓨터나 별도 호스팅 서비스에서 실행해야 합니다.
 
-## Render에 상시 배포하기
+## Oracle Cloud Always Free VM에 배포하기 (완전 무료 우선)
+
+Oracle Cloud의 Always Free compute는 할당량과 지역별 자원 여유가 있을 때 무료 VM을 제공하므로, 완전 무료를 우선하는 선택지입니다. Oracle의 현재 안내에 따르면 무료 체험은 최대 30일/US$300이며, 체험 뒤에도 적격 Always Free 자원은 계속 사용할 수 있습니다. 가입 시 대부분 휴대전화 번호와 신용카드가 필요하고, 무료 VM은 계정의 **Home region**에서만 만들 수 있습니다. Arm Ampere A1은 tenancy 전체 합계 2 OCPU/12 GB RAM 범위 내로 맞추세요. 지역에 따라 용량 부족으로 VM 생성이 거절될 수 있고, Oracle이 무료 자원을 보장하는 것은 아닙니다. 참고: [Oracle Free Tier 공식 문서](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm). 가입 화면의 최신 무료 할당량과 조건을 다시 확인하세요.
+
+### 1. Oracle 계정과 Always Free VM 만들기
+
+1. [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/)에서 계정을 만듭니다. 결제수단 확인이 요청될 수 있지만, 유료 계정으로 업그레이드하지 않는 한 Oracle 문서상 카드는 청구되지 않습니다.
+2. Home region을 선택합니다. 이 선택은 Always Free VM을 만들 수 있는 지역과 연결되므로 신중히 고르세요.
+3. Oracle Cloud Console에서 **Compute → Instances → Create instance**를 선택합니다.
+4. Always Free로 표시된 Linux 이미지(예: Ubuntu)와 무료 shape를 고릅니다. Arm `VM.Standard.A1.Flex`를 선택하면 총합이 2 OCPU 및 12 GB RAM을 넘지 않게 구성하고, `Always Free eligible` 표시를 확인하세요. 용량 부족이 계속되면 다른 무료 shape가 보이는지 확인하거나 나중에 다시 시도합니다. 요금이 표시되는 유료 shape는 선택하지 마세요.
+5. SSH 키 쌍을 생성해 **공개 키만** Oracle에 등록합니다. 개인 키 파일은 안전한 위치에 보관하고 GitHub에 올리지 마세요. VM 생성 후 공인 IP를 기록합니다.
+6. 인스턴스의 VCN/Subnet 보안 목록 또는 Network Security Group에서 **SSH TCP 22**를 신뢰하는 본인 IP 주소에서만 허용합니다. Discord 봇은 outbound Gateway 연결만 하므로 봇을 위해 공개 inbound 포트를 열 필요가 없습니다.
+
+### 2. VM에 프로젝트 배포
+
+Windows PowerShell에서 SSH 공개키의 사용자명과 VM 공인 IP를 사용해 접속합니다. Ubuntu 이미지에서는 보통 `ubuntu` 사용자입니다.
+
+```powershell
+ssh -i "$HOME\.ssh\oracle_identity_bot" ubuntu@<VM_PUBLIC_IP>
+```
+
+VM에 접속한 다음 Node.js 20+, Git, `systemd`를 설치합니다. Oracle Linux나 Ubuntu에 맞는 공식 설치 절차를 사용하세요. `node --version`이 v20 이상인지 확인한 뒤 아래 명령을 실행합니다.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git
+sudo git clone https://github.com/julie9578/identity-v-random-bot.git /opt/identity-v-random-bot
+```
+
+저장소가 private이므로 clone 시 GitHub 인증이 필요합니다. HTTPS 비밀번호 대신 개인 SSH 배포 키 또는 읽기 전용 GitHub fine-grained token을 사용하고, 이를 shell 명령 기록이나 파일에 평문으로 남기지 마세요. 인증이 준비되지 않았다면 사용자 PC에서 코드를 전송하는 안전한 방법을 사용하거나 clone 단계에서 멈추세요.
+
+프로젝트를 `/opt/identity-v-random-bot`에 두고 다음을 실행합니다.
+
+```bash
+sudo bash /opt/identity-v-random-bot/deploy/oracle/setup.sh
+sudoedit /etc/identity-v-random-bot.env
+```
+
+환경 파일에는 아래 형식으로 값을 입력하고 저장합니다. 비밀 토큰을 공개 터미널 명령으로 입력하거나 Git에 추가하지 마세요.
+
+```dotenv
+DISCORD_TOKEN=Discord_봇_토큰
+CLIENT_ID=Discord_애플리케이션_ID
+GUILD_ID=테스트_서버_ID
+```
+
+`setup.sh`는 `identitybot` 시스템 사용자를 만들고 production 의존성을 설치한 뒤 systemd 서비스를 등록합니다. 환경변수가 저장된 후 서비스를 시작/재시작합니다. 상태와 로그 확인:
+
+```bash
+sudo systemctl status identity-v-random-bot
+sudo journalctl -u identity-v-random-bot -f
+```
+
+VM을 재부팅해도 systemd가 봇을 다시 시작합니다. 배포 후에는 Discord 테스트 서버에서 `/랜덤`을 호출해 확인하세요. GitHub의 최신 코드를 가져와 재배포하려면 VM에서 `sudo bash /opt/identity-v-random-bot/deploy/oracle/update.sh`를 실행합니다. 비밀 환경파일은 `/etc/identity-v-random-bot.env`에 남아 있고 저장소에 포함되지 않습니다.
+
+Oracle 무료 자원은 지역 용량, 사용량 정책, 계정 상태 등에 따라 생성 불가·회수·중단될 수 있어 상용 서비스의 가동시간 보장과 같지 않습니다. Oracle Console에서 유료 리소스나 유료 계정 업그레이드 안내가 나오면 비용 조건을 확인하기 전에는 승인하지 마세요.
+
+## Render에 상시 배포하기 (유료 대안)
 
 이 저장소에는 Render의 Docker 기반 백그라운드 워커 설정(`render.yaml`, `Dockerfile`)이 포함되어 있습니다. Discord 봇은 HTTP 요청을 받지 않고 Gateway 연결을 유지하므로 **Background Worker** 유형으로 배포합니다. Render Background Worker는 현재 유료 서비스입니다. 배포 직전에 [가격 안내](https://render.com/pricing)를 확인하고, 무료 웹 서비스는 유휴 시 잠들 수 있으므로 이 봇의 상시 실행 용도로 선택하지 마세요.
 

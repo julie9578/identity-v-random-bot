@@ -1,0 +1,24 @@
+[Unit]
+Description=Identity V Random Discord Bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=identitybot
+Group=identitybot
+WorkingDirectory=/opt/identity-v-random-bot
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/identity-v-random-bot.env
+ExecStart=/usr/bin/node /opt/identity-v-random-bot/src/index.js
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
