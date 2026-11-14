@@ -1,0 +1,16 @@
+services:
+  - type: worker
+    name: identity-v-random-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ID
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: DISCORD_TOKEN
+        sync: false

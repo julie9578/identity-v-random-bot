@@ -78,6 +78,26 @@ check('local secrets are not tracked', () => {
   }
 });
 
+check('deployment configuration', () => {
+  const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  assert(dockerfile.includes('FROM node:20-alpine'), 'Docker image should use Node 20');
+  assert(dockerfile.includes('npm ci --omit=dev'), 'Docker build should install production dependencies reproducibly');
+  assert(dockerfile.includes('CMD ["node", "src/index.js"]'), 'Docker image should run the bot process');
+
+  const render = fs.readFileSync(path.join(root, 'render.yaml'), 'utf8');
+  assert(render.includes('type: worker'), 'Render service should be a background worker');
+  assert(render.includes('runtime: docker'), 'Render should build the Dockerfile');
+  for (const variable of ['DISCORD_TOKEN', 'CLIENT_ID', 'GUILD_ID']) {
+    assert(render.includes(`key: ${variable}`), `Render worker should request ${variable} as a secret environment variable`);
+  }
+  assert(!/DISCORD_TOKEN\s*:\s*[^\s{]/.test(render), 'Render config must not contain a literal Discord token');
+
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert(workflow.includes('node-version: 20'), 'CI should use Node 20');
+  assert(workflow.includes('npm ci'), 'CI should use the lockfile');
+  assert(workflow.includes('npm test'), 'CI should run the project harness');
+});
+
 for (const result of checks) {
   console.log(`${result.ok ? 'PASS' : 'FAIL'} ${result.name}${result.message ? `: ${result.message}` : ''}`);
 }
