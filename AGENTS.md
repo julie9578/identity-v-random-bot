@@ -2,13 +2,14 @@
 
 ## 프로젝트 개요
 
-- 한국어 Discord 봇으로 `/랜덤` 명령에 생존자 또는 감시자 캐릭터를 무작위 추천합니다.
+- 한국어 Discord 봇으로 `/랜덤-캐릭터` 명령에 생존자 또는 감시자 캐릭터를 무작위 추천합니다.
 - 실행 환경: Node.js 20 이상, CommonJS, `discord.js` v14, `dotenv`.
 - 저장소: `julie9578/identity-v-random-bot` (private, 기본 브랜치 `main`).
 
 ## 구조
 
-- `src/index.js`: Discord Gateway 연결과 `/랜덤` 응답 처리
+- `src/index.js`: Discord Gateway 연결과 `/랜덤-캐릭터` 응답 처리
+- `src/commands.js`: 등록과 처리 코드에서 공유하는 슬래시 명령 정의
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사

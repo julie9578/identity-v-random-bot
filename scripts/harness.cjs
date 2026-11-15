@@ -46,26 +46,14 @@ check('character data shape and uniqueness', () => {
 });
 
 check('Discord slash command definition', () => {
-  const { SlashCommandBuilder } = require('discord.js');
-  const command = new SlashCommandBuilder()
-    .setName('랜덤')
-    .setDescription('제5인격 캐릭터를 진영별로 무작위 추천합니다')
-    .addStringOption((option) => option
-      .setName('진영')
-      .setDescription('캐릭터를 뽑을 진영을 선택하세요')
-      .setRequired(true)
-      .addChoices(
-        { name: '생존자', value: 'survivor' },
-        { name: '감시자', value: 'hunter' },
-      ))
-    .toJSON();
-  assert(command.name === '랜덤', 'unexpected slash command name');
+  const { randomCharacterCommand: command } = require(path.join(root, 'src', 'commands.js'));
+  assert(command.name === '랜덤-캐릭터', 'unexpected slash command name');
   assert(command.options?.[0]?.name === '진영' && command.options[0].required, 'required faction option missing');
   assert(JSON.stringify(command.options[0].choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), 'faction choices mismatch');
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/register-commands.js']) {
+  for (const file of ['src/index.js', 'src/register-commands.js', 'src/commands.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
