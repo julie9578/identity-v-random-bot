@@ -3,7 +3,7 @@ require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Events, GatewayIntentBits, EmbedBuilder } = require('discord.js');
-const { randomCharacterCommand } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName } = require('./commands');
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
 let characterGroups;
@@ -31,6 +31,7 @@ client.once(Events.ClientReady, (readyClient) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName !== randomCharacterCommand.name) return;
+  if (interaction.options.getSubcommand(false) !== randomCharacterSubcommandName) return;
 
   const group = interaction.options.getString('진영', true);
   const characters = characterGroups[group];
@@ -48,7 +49,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     .setColor(group === 'survivor' ? 0x4caf50 : 0xe53935)
     .setTitle(`🎲 ${group === 'survivor' ? '생존자' : '감시자'} 추천`)
     .setDescription(`이번에 선택된 캐릭터는 **${character.name}** 입니다!`)
-    .setFooter({ text: `다시 뽑으려면 /${randomCharacterCommand.name} 명령어를 사용하세요.` });
+    .setFooter({ text: `다시 뽑으려면 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 사용하세요.` });
 
   if (typeof character.image === 'string' && character.image.trim()) {
     try {

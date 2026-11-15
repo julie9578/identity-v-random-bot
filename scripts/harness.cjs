@@ -46,10 +46,16 @@ check('character data shape and uniqueness', () => {
 });
 
 check('Discord slash command definition', () => {
-  const { randomCharacterCommand: command } = require(path.join(root, 'src', 'commands.js'));
-  assert(command.name === '랜덤-캐릭터', 'unexpected slash command name');
-  assert(command.options?.[0]?.name === '진영' && command.options[0].required, 'required faction option missing');
-  assert(JSON.stringify(command.options[0].choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), 'faction choices mismatch');
+  const { randomCharacterCommand: command, randomCharacterSubcommandName } = require(path.join(root, 'src', 'commands.js'));
+  assert(command.name === '랜덤', 'unexpected top-level slash command name');
+  assert(command.options?.length === 1, 'expected one subcommand');
+  const subcommand = command.options[0];
+  assert(subcommand.type === 1 && subcommand.name === '캐릭터', 'character subcommand missing');
+  assert(randomCharacterSubcommandName === subcommand.name, 'subcommand handler name mismatch');
+  assert(subcommand.options?.length === 1, 'expected one faction option');
+  const faction = subcommand.options[0];
+  assert(faction.type === 3 && faction.name === '진영' && faction.required, 'required faction option missing');
+  assert(JSON.stringify(faction.choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), 'faction choices mismatch');
 });
 
 check('JavaScript syntax', () => {
