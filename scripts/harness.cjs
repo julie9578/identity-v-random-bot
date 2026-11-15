@@ -46,20 +46,44 @@ check('character data shape and uniqueness', () => {
 });
 
 check('Discord slash command definition', () => {
-  const { randomCharacterCommand: command, randomCharacterSubcommandName } = require(path.join(root, 'src', 'commands.js'));
+  const { randomCharacterCommand: command, randomCharacterSubcommandName, randomPersonaSubcommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(command.name === '랜덤', 'unexpected top-level slash command name');
-  assert(command.options?.length === 1, 'expected one subcommand');
-  const subcommand = command.options[0];
-  assert(subcommand.type === 1 && subcommand.name === '캐릭터', 'character subcommand missing');
-  assert(randomCharacterSubcommandName === subcommand.name, 'subcommand handler name mismatch');
-  assert(subcommand.options?.length === 1, 'expected one faction option');
-  const faction = subcommand.options[0];
-  assert(faction.type === 3 && faction.name === '진영' && faction.required, 'required faction option missing');
-  assert(JSON.stringify(faction.choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), 'faction choices mismatch');
+  assert(command.options?.length === 2, 'expected character and persona subcommands');
+  assert(randomCharacterSubcommandName === '캐릭터', 'character handler name mismatch');
+  assert(randomPersonaSubcommandName === '인격', 'persona handler name mismatch');
+  for (const name of [randomCharacterSubcommandName, randomPersonaSubcommandName]) {
+    const subcommand = command.options.find((option) => option.name === name);
+    assert(subcommand?.type === 1, `${name} subcommand missing`);
+    assert(subcommand.options?.length === 1, `${name} should have one faction option`);
+    const faction = subcommand.options[0];
+    assert(faction.type === 3 && faction.name === '진영' && faction.required, `${name} required faction option missing`);
+    assert(JSON.stringify(faction.choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), `${name} faction choices mismatch`);
+  }
+});
+
+check('persona data and random combinations', () => {
+  const { personaGroups, personaPairs, pickPersonaPair } = require(path.join(root, 'src', 'personas.js'));
+  const expected = {
+    survivor: [['3시', '마지막 희망'], ['6시', '위기 모면'], ['9시', '무릎 반사'], ['12시', '플라이휠 효과']],
+    hunter: [['3시', '히든카드'], ['6시', '만류'], ['9시', '요란법석'], ['12시', '밀폐 공간']],
+  };
+  for (const group of ['survivor', 'hunter']) {
+    assert(JSON.stringify(personaGroups[group].map(({ clock, name }) => [clock, name])) === JSON.stringify(expected[group]), `${group} persona list mismatch`);
+    const pairs = personaPairs(group);
+    assert(pairs.length === 6, `${group} must have exactly six combinations`);
+    const keys = pairs.map((pair) => pair.map((persona) => persona.clock).join('+'));
+    assert(new Set(keys).size === 6, `${group} combinations must be unique`);
+    for (let index = 0; index < pairs.length; index += 1) {
+      const selected = pickPersonaPair(group, () => (index + 0.5) / pairs.length);
+      assert(selected === pairs[index] || JSON.stringify(selected) === JSON.stringify(pairs[index]), `${group} random selection mismatch`);
+      assert(selected.length === 2 && selected[0] !== selected[1], `${group} pair must contain two different personas`);
+    }
+  }
+  assert(pickPersonaPair('unknown') === null, 'unknown faction should not return a persona pair');
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/register-commands.js', 'src/commands.js']) {
+  for (const file of ['src/index.js', 'src/register-commands.js', 'src/commands.js', 'src/personas.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }

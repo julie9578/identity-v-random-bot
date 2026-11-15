@@ -1,7 +1,7 @@
 require('dotenv').config();
 
 const { REST, Routes } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
 
 const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
 
@@ -15,7 +15,7 @@ const commands = [randomCharacterCommand];
 const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);
 
 rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands })
-  .then(() => console.log(`테스트 서버에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 등록했습니다.`))
+  .then(() => console.log(`테스트 서버에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName}, /${randomCharacterCommand.name} ${randomPersonaSubcommandName} 명령어를 등록했습니다.`))
   .catch((error) => {
     console.error('명령어 등록에 실패했습니다:', error.message);
     process.exitCode = 1;

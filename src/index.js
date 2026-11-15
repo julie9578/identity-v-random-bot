@@ -3,7 +3,8 @@ require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Events, GatewayIntentBits, EmbedBuilder } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
+const { pickPersonaPair } = require('./personas');
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
 let characterGroups;
@@ -31,9 +32,29 @@ client.once(Events.ClientReady, (readyClient) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName !== randomCharacterCommand.name) return;
-  if (interaction.options.getSubcommand(false) !== randomCharacterSubcommandName) return;
+  const subcommand = interaction.options.getSubcommand(false);
+  if (![randomCharacterSubcommandName, randomPersonaSubcommandName].includes(subcommand)) return;
 
   const group = interaction.options.getString('진영', true);
+  const factionName = group === 'survivor' ? '생존자' : '감시자';
+
+  if (subcommand === randomPersonaSubcommandName) {
+    const personas = pickPersonaPair(group);
+    if (!personas) {
+      await interaction.reply({ content: '해당 진영의 인격 조합을 찾을 수 없어요.', ephemeral: true });
+      return;
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor(group === 'survivor' ? 0x4caf50 : 0xe53935)
+      .setTitle(`🎲 ${factionName} 인격 추천`)
+      .setDescription(personas.map((persona) => `**${persona.clock} (${persona.name})**`).join(' + '))
+      .setFooter({ text: `다시 뽑으려면 /${randomCharacterCommand.name} ${randomPersonaSubcommandName} 명령어를 사용하세요.` });
+
+    await interaction.reply({ embeds: [embed] });
+    return;
+  }
+
   const characters = characterGroups[group];
 
   if (!Array.isArray(characters) || characters.length === 0) {
@@ -47,7 +68,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   const character = characters[Math.floor(Math.random() * characters.length)];
   const embed = new EmbedBuilder()
     .setColor(group === 'survivor' ? 0x4caf50 : 0xe53935)
-    .setTitle(`🎲 ${group === 'survivor' ? '생존자' : '감시자'} 추천`)
+    .setTitle(`🎲 ${factionName} 추천`)
     .setDescription(`이번에 선택된 캐릭터는 **${character.name}** 입니다!`)
     .setFooter({ text: `다시 뽑으려면 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 사용하세요.` });
 
