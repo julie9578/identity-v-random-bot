@@ -13,7 +13,7 @@
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사
 - `Dockerfile` 및 `render.yaml`: Render 상시 실행 Background Worker 배포 설정
-- `deploy/oracle/`: Oracle Linux VM용 systemd 서비스 및 설치/업데이트 스크립트
+- `deploy/oracle/`: Oracle Cloud Linux VM용 systemd 서비스 및 설치/업데이트 스크립트
 - `.github/workflows/ci.yml`: push/PR 시 Node 20에서 CI harness 실행
 - `.env.example`: 필요한 환경변수 이름의 템플릿
 - `.env`: 실제 Discord 자격 증명. 로컬 전용이며 절대 읽어 출력하거나 커밋하지 않습니다.
@@ -32,7 +32,7 @@ npm.cmd run check
 
 배포 컨테이너를 로컬에서 검증할 수 있으면 `docker build -t identity-v-random-bot .`를 사용합니다. 컨테이너 실행 시 `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`를 플랫폼의 secret 환경변수로 제공해야 하며, 실제 토큰을 Docker build 인수나 이미지에 포함하지 않습니다.
 
-Oracle Linux VM 배포 스크립트는 Ubuntu/Debian 전용일 수 있는 패키지 설치를 수행하지 않습니다. Node.js 20+, Git이 준비된 Ubuntu VM을 가정하며, 실행 전 스크립트와 README를 확인합니다. VM의 비밀값은 `/etc/identity-v-random-bot.env`(root 전용 권한)에 두고 저장소에 복사하지 않습니다.
+Oracle Cloud 배포 스크립트는 OS 패키지 설치를 수행하지 않으며 Node.js 20+와 npm이 필요합니다. 현재 Ubuntu 24.04 VM은 `/opt/identity-v-random-bot`에서 `identitybot` 시스템 사용자 및 `identity-v-random-bot.service`로 실행됩니다. VM의 비밀값은 `/etc/identity-v-random-bot.env`(root 전용 권한)에 두고 저장소에 복사하지 않습니다. 현재 VM은 아카이브로 배포했으므로 Git 저장소나 GitHub 인증이 있다고 가정하지 말고 README의 전송 절차를 확인합니다. GitHub 푸시는 VM에 자동으로 배포되지 않습니다.
 
 Discord 작업은 명시적으로 필요하고 사용자가 제공한 설정이 유효할 때만 수행합니다:
 

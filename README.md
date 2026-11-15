@@ -59,6 +59,25 @@
 
 Oracle Cloud의 Always Free compute는 할당량과 지역별 자원 여유가 있을 때 무료 VM을 제공하므로, 완전 무료를 우선하는 선택지입니다. Oracle의 현재 안내에 따르면 무료 체험은 최대 30일/US$300이며, 체험 뒤에도 적격 Always Free 자원은 계속 사용할 수 있습니다. 가입 시 대부분 휴대전화 번호와 신용카드가 필요하고, 무료 VM은 계정의 **Home region**에서만 만들 수 있습니다. Arm Ampere A1은 tenancy 전체 합계 2 OCPU/12 GB RAM 범위 내로 맞추세요. 지역에 따라 용량 부족으로 VM 생성이 거절될 수 있고, Oracle이 무료 자원을 보장하는 것은 아닙니다. 참고: [Oracle Free Tier 공식 문서](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm). 가입 화면의 최신 무료 할당량과 조건을 다시 확인하세요.
 
+### 현재 배포 상태
+
+- Oracle Cloud Osaka 리전의 Ubuntu 24.04 `VM.Standard.E2.1.Micro` 인스턴스에 배포했습니다.
+- 앱 경로는 `/opt/identity-v-random-bot`, 서비스는 `identity-v-random-bot.service`, 서비스 사용자는 `identitybot`입니다.
+- Discord 설정은 서버의 root 전용 `/etc/identity-v-random-bot.env`에 보관하며 Git에 포함하지 않습니다.
+- 2026-11-15 확인 당시 서비스가 `enabled` 및 `active (running)`이었고 Discord 로그인과 테스트 서버 명령 등록이 성공했습니다. 이는 확인 당시 상태이며 계속 실행 중이라는 보장은 아닙니다.
+- 해당 배포의 `src/index.js`, `src/register-commands.js`, `characters.json`, `package.json`, `package-lock.json`, systemd 서비스 파일은 Git 커밋 `bb0753a`의 로컬 파일과 SHA-256이 일치했습니다. 이후 변경은 별도로 배포해야 합니다.
+
+PC를 꺼도 VM과 네트워크가 정상인 동안 봇이 실행됩니다. 한 봇 토큰으로 로컬과 VM 프로세스를 동시에 실행하지 말고, 필요할 때 하나만 실행하세요. 서비스 확인과 재시작은 VM에서 다음 명령을 사용합니다.
+
+```bash
+sudo systemctl is-enabled identity-v-random-bot.service
+sudo systemctl --no-pager --full status identity-v-random-bot.service
+sudo journalctl -u identity-v-random-bot.service -n 50 --no-pager
+sudo systemctl restart identity-v-random-bot.service
+```
+
+systemd의 `status=217/USER` 오류는 서비스에 지정된 `identitybot` 계정이 없거나 사용자 설정을 적용하지 못했을 때 발생할 수 있습니다. `id identitybot`으로 확인하고, 최초 설치 시 제공된 `setup.sh`가 이 계정을 생성하도록 합니다. 로그와 진단 결과에 토큰을 출력하거나 공유하지 마세요.
+
 ### 1. Oracle 계정과 Always Free VM 만들기
 
 1. [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/)에서 계정을 만듭니다. 결제수단 확인이 요청될 수 있지만, 유료 계정으로 업그레이드하지 않는 한 Oracle 문서상 카드는 청구되지 않습니다.
@@ -76,7 +95,7 @@ Windows PowerShell에서 SSH 공개키의 사용자명과 VM 공인 IP를 사용
 ssh -i "$HOME\.ssh\oracle_identity_bot" ubuntu@<VM_PUBLIC_IP>
 ```
 
-VM에 접속한 다음 Node.js 20+, Git, `systemd`를 설치합니다. Oracle Linux나 Ubuntu에 맞는 공식 설치 절차를 사용하세요. `node --version`이 v20 이상인지 확인한 뒤 아래 명령을 실행합니다.
+VM에 접속한 다음 Node.js 20+, Git, `systemd`를 설치합니다. Oracle Linux나 Ubuntu에 맞는 설치 절차를 사용하세요. `node --version`이 v20 이상인지 확인합니다. 아래 명령은 **private 저장소 읽기 인증이 이미 준비된 경우에만** 실행합니다.
 
 ```bash
 sudo apt-get update
@@ -84,7 +103,40 @@ sudo apt-get install -y git
 sudo git clone https://github.com/julie9578/identity-v-random-bot.git /opt/identity-v-random-bot
 ```
 
-저장소가 private이므로 clone 시 GitHub 인증이 필요합니다. HTTPS 비밀번호 대신 개인 SSH 배포 키 또는 읽기 전용 GitHub fine-grained token을 사용하고, 이를 shell 명령 기록이나 파일에 평문으로 남기지 마세요. 인증이 준비되지 않았다면 사용자 PC에서 코드를 전송하는 안전한 방법을 사용하거나 clone 단계에서 멈추세요.
+저장소가 private이므로 clone 시 GitHub 인증이 필요합니다. HTTPS 비밀번호 대신 적절히 보호된 읽기 전용 배포 인증을 사용하고 토큰을 명령줄이나 Git URL에 넣지 마세요. 현재 VM은 PC에서 소스 아카이브를 전송하는 방식으로 배포했으므로 `git pull` 또는 `update.sh`가 자동으로 작동한다고 가정하지 마세요. GitHub에 푸시해도 VM은 자동으로 업데이트되지 않습니다.
+
+#### 로컬 PC에서 새 버전 전송하기
+
+Windows PowerShell에서 Git에 추적되는 현재 `HEAD`만 임시 아카이브로 만듭니다. 변경 사항은 먼저 검사·커밋하고 필요한 경우 GitHub에 푸시하세요. `.env`, SSH 키와 `node_modules`는 아카이브에 포함하지 않습니다.
+
+```powershell
+cd "C:\Users\user\Documents\제5인격-랜덤봇"
+npm.cmd test
+git status --short
+git archive --format=tar.gz -o "$env:TEMP\identity-v-random-bot.tar.gz" HEAD
+scp -i "$HOME\Downloads\ssh-key-2026-11-15.key" "$env:TEMP\identity-v-random-bot.tar.gz" ubuntu@<VM_PUBLIC_IP>:/tmp/identity-v-random-bot.tar.gz
+```
+
+IP와 키 경로는 실제 VM 설정에 맞게 지정합니다. VM의 `/opt/identity-v-random-bot`에 별도로 수정한 파일이 있다면 덮어쓰기 전 백업하거나 비교하세요. 이어서 VM에서 다음을 실행해 반영합니다. 이 방식은 기존 파일에 덮어쓰므로 Git에서 삭제된 파일은 자동으로 제거하지 않습니다. 배포 중 봇이 잠시 오프라인이 되며, 설치가 실패하면 원인을 확인하고 재시작해야 합니다.
+
+```bash
+sudo systemctl stop identity-v-random-bot.service
+sudo tar -xzf /tmp/identity-v-random-bot.tar.gz -C /opt/identity-v-random-bot
+cd /opt/identity-v-random-bot
+sudo npm ci --omit=dev
+sudo chown -R identitybot:identitybot /opt/identity-v-random-bot
+sudo systemctl start identity-v-random-bot.service
+sudo systemctl --no-pager --full status identity-v-random-bot.service
+```
+
+슬래시 명령 정의를 추가하거나 수정한 경우, 서비스 재시작과 별도로 서버 전용 명령을 다시 등록합니다. root 전용 환경 파일은 일반 사용자가 직접 `source`할 수 없으며, `DOTENV_CONFIG_PATH`만 지정하는 방식에 의존하지 않습니다.
+
+```bash
+cd /opt/identity-v-random-bot
+sudo bash -c 'set -a; source /etc/identity-v-random-bot.env; set +a; node src/register-commands.js'
+```
+
+등록 명령은 대상 서버의 애플리케이션 명령 목록을 갱신합니다. 토큰과 실제 환경 파일 내용을 출력하거나 채팅·저장소에 올리지 마세요.
 
 프로젝트를 `/opt/identity-v-random-bot`에 두고 다음을 실행합니다.
 
@@ -108,7 +160,7 @@ sudo systemctl status identity-v-random-bot
 sudo journalctl -u identity-v-random-bot -f
 ```
 
-VM을 재부팅해도 systemd가 봇을 다시 시작합니다. 배포 후에는 Discord 테스트 서버에서 `/랜덤`을 호출해 확인하세요. GitHub의 최신 코드를 가져와 재배포하려면 VM에서 `sudo bash /opt/identity-v-random-bot/deploy/oracle/update.sh`를 실행합니다. 비밀 환경파일은 `/etc/identity-v-random-bot.env`에 남아 있고 저장소에 포함되지 않습니다.
+VM을 재부팅해도 systemd가 봇을 다시 시작합니다. 배포 후에는 Discord 테스트 서버에서 `/랜덤`을 호출해 확인하세요. `update.sh`는 VM에 Git 저장소와 private 저장소 읽기 인증이 준비된 경우에만 사용할 수 있습니다. PC에서 아카이브로 배포한 현재 환경에서는 위의 전송 절차를 사용합니다. 비밀 환경파일은 `/etc/identity-v-random-bot.env`에 남아 있고 저장소에 포함되지 않습니다.
 
 Oracle 무료 자원은 지역 용량, 사용량 정책, 계정 상태 등에 따라 생성 불가·회수·중단될 수 있어 상용 서비스의 가동시간 보장과 같지 않습니다. Oracle Console에서 유료 리소스나 유료 계정 업그레이드 안내가 나오면 비용 조건을 확인하기 전에는 승인하지 마세요.
 
