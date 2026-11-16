@@ -82,8 +82,30 @@ check('persona data and random combinations', () => {
   assert(pickPersonaPair('unknown') === null, 'unknown faction should not return a persona pair');
 });
 
+check('persona combination images', () => {
+  const { personaPairs } = require(path.join(root, 'src', 'personas.js'));
+  const { personaImage } = require(path.join(root, 'src', 'persona-images.js'));
+  const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
+  for (const group of ['survivor', 'hunter']) {
+    const images = new Set();
+    for (const pair of personaPairs(group)) {
+      const image = personaImage(group, pair);
+      assert(image && fs.existsSync(image.attachment), `${group} persona image missing`);
+      const png = fs.readFileSync(image.attachment);
+      assert(png.subarray(0, 8).equals(pngSignature), `${image.name} is not a PNG`);
+      assert(png.readUInt32BE(16) === 360 && png.readUInt32BE(20) === 360, `${image.name} has unexpected dimensions`);
+      assert(personaImage(group, [...pair].reverse())?.name === image.name, `${image.name} depends on pair order`);
+      images.add(image.name);
+    }
+    assert(images.size === 6, `${group} must have six distinct pair images`);
+  }
+  assert(personaImage('unknown', [{ clock: '3시' }, { clock: '6시' }]) === null, 'unknown faction must not select an image');
+  assert(personaImage('survivor', [{ clock: '3시' }, { clock: '3시' }]) === null, 'duplicate clocks must not select an image');
+  assert(personaImage('survivor', [{ clock: '../3시' }, { clock: '6시' }]) === null, 'invalid clocks must not select an image');
+});
+
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/register-commands.js', 'src/commands.js', 'src/personas.js']) {
+  for (const file of ['src/index.js', 'src/register-commands.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -101,6 +123,7 @@ check('deployment configuration', () => {
   assert(dockerfile.includes('FROM node:20-alpine'), 'Docker image should use Node 20');
   assert(dockerfile.includes('npm ci --omit=dev'), 'Docker build should install production dependencies reproducibly');
   assert(dockerfile.includes('CMD ["node", "src/index.js"]'), 'Docker image should run the bot process');
+  assert(dockerfile.includes('COPY assets ./assets'), 'Docker image should include persona images');
 
   const render = fs.readFileSync(path.join(root, 'render.yaml'), 'utf8');
   assert(render.includes('type: worker'), 'Render service should be a background worker');

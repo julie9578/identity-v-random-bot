@@ -11,6 +11,7 @@
 - `src/index.js`: Discord Gateway 연결과 랜덤 명령 응답 처리
 - `src/commands.js`: 등록과 처리 코드에서 공유하는 슬래시 명령 정의
 - `src/personas.js`: 진영별 인격 목록과 중복 없는 두 인격 조합 선택
+- `src/persona-images.js` 및 `assets/personas/`: 진영·조합별 자체 제작 시계 도식과 첨부파일 선택
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사
@@ -50,7 +51,7 @@ npm.cmd start
 - 기존 CommonJS 스타일과 프로젝트 의존성을 유지합니다. 새 라이브러리는 먼저 필요성을 검토합니다.
 - 캐릭터 데이터는 `characters.json`의 `{ "name": "...", "image": "" }` 구조를 유지합니다. 진영 키는 `survivor`, `hunter`입니다.
 - 랜덤 동작은 입력된 진영의 배열만 대상으로 합니다. 인격 추천은 각 진영의 네 인격에서 중복 없이 두 개를 선택하며 여섯 조합이 같은 확률이어야 합니다. 사용자 데이터가 잘못되었거나 빈 경우 명확히 실패하도록 합니다.
-- 이미지는 선택 사항입니다. URL이 있으면 HTTP(S)만 허용하고, 없거나 잘못된 URL이면 이름 추천은 계속 작동하도록 유지합니다.
+- 이미지는 선택 사항입니다. 캐릭터 URL이 있으면 HTTP(S)만 허용하고, 없거나 잘못된 URL이면 이름 추천은 계속 작동하도록 유지합니다. 인격 도식 파일이 없을 때도 텍스트 추천이 작동해야 합니다. Discord 첨부파일과 Docker 배포에 `assets/personas/`를 포함합니다.
 - 테스트 harness는 실제 Discord API나 비밀값 없이 실행 가능해야 합니다.
 - README의 사용자용 단계와 harness 검증을 코드 변경에 맞춰 함께 갱신합니다.
 - 배포 변경 시 `.env`와 토큰을 절대 컨테이너 이미지, workflow 로그, `render.yaml` 값에 넣지 않습니다. 플랫폼 Secret에만 입력합니다.

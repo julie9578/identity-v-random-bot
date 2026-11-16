@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Client, Events, GatewayIntentBits, EmbedBuilder } = require('discord.js');
 const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
+const { personaImage } = require('./persona-images');
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
 let characterGroups;
@@ -51,7 +52,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       .setDescription(personas.map((persona) => `**${persona.clock} (${persona.name})**`).join(' + '))
       .setFooter({ text: `다시 뽑으려면 /${randomCharacterCommand.name} ${randomPersonaSubcommandName} 명령어를 사용하세요.` });
 
-    await interaction.reply({ embeds: [embed] });
+    const image = personaImage(group, personas);
+    if (image) embed.setThumbnail(`attachment://${image.name}`);
+    await interaction.reply(image ? { embeds: [embed], files: [image] } : { embeds: [embed] });
     return;
   }
 
