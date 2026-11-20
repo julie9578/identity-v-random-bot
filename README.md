@@ -28,6 +28,8 @@
 
 선택된 두 아이콘이 모두 있을 때만 아이콘 도식을 생성합니다. 봇이 실행되는 컴퓨터나 VM에도 `assets/personas/icons/`를 배포해야 합니다. Docker 배포에서는 이미지를 다시 빌드하세요.
 
+응답 전에 Discord에 처리 중임을 알리므로 이미지 생성이 조금 오래 걸려도 응답 시간 초과를 줄입니다. 채널에서 이미지 첨부 또는 임베드가 허용되지 않거나 이미지 전송이 실패하면 가능한 경우 텍스트로 결과를 표시합니다. 봇이 해당 채널에서 응답할 권한이 없거나 Discord 연결에 장애가 있으면 텍스트 안내도 전송하지 못할 수 있습니다.
+
 ## 디스코드 개발자 포털 설정
 
 1. [Discord Developer Portal](https://discord.com/developers/applications)에서 **New Application**을 눌러 애플리케이션을 만듭니다.
