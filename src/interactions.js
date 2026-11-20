@@ -2,6 +2,7 @@ const { EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js'
 const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
+const { characterImage, validImageUrl } = require('./character-images');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -21,6 +22,7 @@ function canUse(interaction, permission) {
 function createInteractionHandler(characterGroups, options = {}) {
   const random = options.random || Math.random;
   const chooseImage = options.personaImage || personaImage;
+  const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
 
   return async function handleInteraction(interaction) {
@@ -66,13 +68,16 @@ function createInteractionHandler(characterGroups, options = {}) {
         title = `🎲 ${factionName} 추천`;
         description = `이번에 선택된 캐릭터는 **${character.name}** 입니다!`;
         footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 사용하세요.`;
-        if (typeof character.image === 'string' && character.image.trim()) {
-          try {
-            const url = new URL(character.image);
-            if (['http:', 'https:'].includes(url.protocol)) thumbnail = url.toString();
-          } catch {
-            // 잘못된 이미지 주소는 무시합니다.
+        const url = validImageUrl(character.image);
+        if (url) {
+          if (useEmbeds && canUse(interaction, PermissionFlagsBits.AttachFiles)) {
+            try {
+              image = chooseCharacterImage(url);
+            } catch {
+              // 캐시 오류는 이미지 URL로 대체합니다.
+            }
           }
+          thumbnail = image ? `attachment://${image.name}` : url;
         }
       }
 

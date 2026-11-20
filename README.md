@@ -30,6 +30,12 @@
 
 응답 전에 Discord에 처리 중임을 알리므로 이미지 생성이 조금 오래 걸려도 응답 시간 초과를 줄입니다. 채널에서 이미지 첨부 또는 임베드가 허용되지 않거나 이미지 전송이 실패하면 가능한 경우 텍스트로 결과를 표시합니다. 봇이 해당 채널에서 응답할 권한이 없거나 Discord 연결에 장애가 있으면 텍스트 안내도 전송하지 못할 수 있습니다.
 
+캐릭터 썸네일은 Discord가 매번 외부 서버에서 가져오지 않도록 `assets/characters/`에 미리 저장해 첨부합니다. 이미지 목록을 변경한 뒤에는 다음 명령으로 캐시를 갱신하세요. 캐시를 만들 수 없는 이미지는 원래 HTTP(S) 주소로 대체됩니다. 자동 다운로드는 공식 이미지 서버(`id5.res.netease.com`)의 HTTPS PNG만 허용하며, 다른 주소는 URL 방식으로 표시됩니다. 이미지의 사용·재배포 조건은 별도로 확인해야 합니다.
+
+```powershell
+npm.cmd run cache-character-images
+```
+
 ## 디스코드 개발자 포털 설정
 
 1. [Discord Developer Portal](https://discord.com/developers/applications)에서 **New Application**을 눌러 애플리케이션을 만듭니다.

@@ -8,6 +8,7 @@
     "start": "node src/index.js",
     "register-commands": "node src/register-commands.js",
     "invite": "node src/invite.js",
+    "cache-character-images": "node scripts/cache-character-images.cjs",
     "test": "node scripts/harness.cjs",
     "check": "node scripts/harness.cjs"
   },

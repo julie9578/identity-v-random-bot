@@ -1,6 +1,10 @@
 const assert = require('node:assert/strict');
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
+const { cacheName, characterImage } = require('../src/character-images');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const groups = {
   survivor: [{ name: '생존자 테스트', image: 'https://example.com/image.png' }],
@@ -54,6 +58,18 @@ async function main() {
   const broken = mockInteraction('인격', 'hunter');
   await noImage(broken);
   assert.equal(broken.calls[1][1].files, undefined);
+  const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
+  try {
+    const url = groups.survivor[0].image;
+    fs.writeFileSync(path.join(cacheDirectory, cacheName(url)), Buffer.from('89504e470d0a1a0a00000000000000000000000000000000', 'hex'));
+    const cached = createInteractionHandler(groups, { random: () => 0, characterImage: (value) => characterImage(value, cacheDirectory), logError: silent });
+    const cachedInteraction = mockInteraction('캐릭터', 'survivor');
+    await cached(cachedInteraction);
+    assert.equal(cachedInteraction.calls[1][1].files[0].name, 'character.png');
+    assert.match(cachedInteraction.calls[1][1].embeds[0].data.thumbnail.url, /^attachment:/);
+  } finally {
+    fs.rmSync(cacheDirectory, { recursive: true, force: true });
+  }
   const rejected = mockInteraction('인격', 'hunter');
   let attempts = 0;
   rejected.editReply = async function editReply(payload) {

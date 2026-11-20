@@ -23,6 +23,7 @@ check('package scripts and dependencies', () => {
   assert(pkg.scripts?.start === 'node src/index.js', 'start script should launch the bot');
   assert(pkg.scripts?.['register-commands'] === 'node src/register-commands.js', 'command registration script missing');
   assert(pkg.scripts?.invite === 'node src/invite.js', 'invite script missing');
+  assert(pkg.scripts?.['cache-character-images'] === 'node scripts/cache-character-images.cjs', 'character image cache script missing');
   assert(pkg.dependencies?.['discord.js'], 'discord.js dependency missing');
   assert(pkg.dependencies?.dotenv, 'dotenv dependency missing');
 });
@@ -43,6 +44,16 @@ check('character data shape and uniqueness', () => {
       }
     }
     console.log(`  ${group}: ${data[group].length} characters`);
+  }
+});
+
+check('cached character image files', () => {
+  const { characterImage } = require(path.join(root, 'src', 'character-images.js'));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'characters.json'), 'utf8'));
+  for (const character of [...data.survivor, ...data.hunter]) {
+    if (character.image && new URL(character.image).hostname === 'id5.res.netease.com') {
+      assert(Buffer.isBuffer(characterImage(character.image)?.attachment), `${character.name} cached image missing`);
+    }
   }
 });
 
@@ -157,7 +168,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
