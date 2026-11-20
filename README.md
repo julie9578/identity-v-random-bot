@@ -34,7 +34,7 @@
 2. 애플리케이션의 **Bot** 메뉴에서 봇을 추가하고 봇 토큰을 생성합니다. 토큰은 비밀번호처럼 취급하고 GitHub나 채팅에 올리지 마세요.
 3. **OAuth2 → General**에서 `Application ID`를 복사합니다. 이것이 `CLIENT_ID`입니다.
 4. 봇을 넣을 Discord 서버에서 개발자 모드를 켠 후 서버를 우클릭해 **서버 ID 복사**를 선택합니다. 이것이 `GUILD_ID`입니다.
-5. **OAuth2 → URL Generator**에서 `bot`과 `applications.commands` 범위를 선택하고, `Send Messages`와 `Embed Links` 권한으로 생성된 초대 링크를 열어 봇을 서버에 초대합니다.
+5. **Installation → Default Install Settings → Guild Install**에서 `bot`과 `applications.commands` 범위를 추가하고 `View Channels`, `Send Messages`, `Embed Links`, `Attach Files` 권한을 선택합니다. 이렇게 하면 Discord의 기본 앱 추가 링크도 봇 계정을 서버에 초대합니다. 사용자 설치 설정은 별도로 유지할 수 있습니다.
 
 ## 준비물
 
@@ -100,6 +100,8 @@ npm.cmd run invite
 - 메시지 보내기
 - 링크 미리보기(Embed Links)
 - 파일 첨부(아이콘 조합 이미지)
+
+**봇이 멤버 목록에 없거나 오프라인으로 보이는 경우:** 명령어만 설치되었고 봇 계정은 서버에 초대되지 않았을 수 있습니다. 위 링크를 다시 열어 **서버에 추가**를 선택하고 같은 서버에서 권한을 승인하세요. 서버 관리자가 각 서버에서 직접 승인해야 합니다. 서버에 봇이 들어간 뒤에도 채널 보기 권한이 없거나 멤버 목록이 필터링되어 있으면 해당 채널에서는 보이지 않을 수 있습니다. 실제 봇이 오프라인이면 운영 서버의 systemd 서비스와 Discord 연결 상태를 확인하세요.
 
 초대하는 Discord 계정은 대상 서버에서 앱을 추가할 권한(일반적으로 서버 관리 권한)이 있어야 합니다. 앱을 추가한 뒤 `/랜덤` 명령이 보이지 않으면 먼저 `npm.cmd run register-commands -- --global`을 실행하고 Discord에서 잠시 기다려 주세요.
 
