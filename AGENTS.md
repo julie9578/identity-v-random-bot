@@ -64,3 +64,8 @@ git diff --cached --check
 ```
 
 - Discord 봇 토큰은 비밀번호처럼 취급합니다. 이미 노출됐을 가능성이 있으면 Developer Portal에서 폐기·재발급하고 안전하게 `.env`에만 저장합니다.
+
+## 기본 작업 흐름
+
+- 사용자가 별도로 커밋 또는 푸시하지 말라고 하지 않는 한, 코드 변경 작업은 완료 후 `npm.cmd test`와 필요한 검증을 실행하고 Git 커밋 및 `origin/main` 푸시까지 진행합니다.
+- 커밋 전 `.env`, 토큰, `node_modules`, `bot.log`, `bot-error.log`가 스테이징되지 않았는지 확인하고, 푸시 후 작업 트리와 원격 브랜치 상태를 확인합니다.

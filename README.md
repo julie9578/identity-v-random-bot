@@ -56,17 +56,23 @@
    npm.cmd install
    ```
 
-3. `.env.example`을 같은 폴더에 `.env`로 복사하고, `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`에 실제 값을 입력합니다.
+3. `.env.example`을 같은 폴더에 `.env`로 복사하고, `DISCORD_TOKEN`, `CLIENT_ID`를 입력합니다. `GUILD_ID`는 테스트 서버 전용 명령을 등록할 때만 필요합니다.
 
    ```powershell
    Copy-Item .env.example .env
    notepad .env
    ```
 
-4. 서버 전용 `/랜덤 캐릭터` 슬래시 명령어를 등록합니다.
+4. 테스트 서버에서 즉시 확인하려면 서버 전용 명령어를 등록합니다.
 
    ```powershell
    npm.cmd run register-commands
+   ```
+
+   모든 서버에서 사용할 명령어를 등록하려면 전역 명령어를 등록합니다. Discord 전파에 시간이 걸릴 수 있습니다.
+
+   ```powershell
+   npm.cmd run register-commands -- --global
    ```
 
 5. 봇을 실행합니다. 이 터미널을 닫으면 봇도 종료되므로, 사용하는 동안 실행 상태로 두세요.
@@ -77,7 +83,25 @@
 
 6. Discord 서버에서 `/랜덤`을 입력한 뒤 `캐릭터` 또는 `인격` 하위 명령과 `생존자` 또는 `감시자` 진영을 선택합니다.
 
-`/랜덤 캐릭터`가 바로 보이지 않으면 봇이 초대된 서버인지 확인하고 명령어 등록을 다시 실행하세요. 24시간 내에 실행했던 슬래시 명령어도 보이지 않는다면 봇 초대 링크에 `applications.commands` 범위가 포함됐는지 확인하세요.
+`/랜덤 캐릭터`가 바로 보이지 않으면 봇이 초대된 서버인지 확인하세요. 전역 명령어는 등록 직후 모든 서버에 즉시 나타나지 않을 수 있지만, 테스트 서버 명령어는 즉시 반영됩니다.
+
+## 다른 서버에 앱 추가하기
+
+봇을 다른 서버에 추가하려면 프로젝트 폴더에서 초대 링크를 생성합니다.
+
+```powershell
+npm.cmd run invite
+```
+
+출력된 링크를 브라우저에서 열고 대상 서버를 선택하면 됩니다. 링크에는 다음 권한만 포함됩니다.
+
+- `bot`, `applications.commands` 범위
+- 채널 보기
+- 메시지 보내기
+- 링크 미리보기(Embed Links)
+- 파일 첨부(아이콘 조합 이미지)
+
+초대하는 Discord 계정은 대상 서버에서 앱을 추가할 권한(일반적으로 서버 관리 권한)이 있어야 합니다. 앱을 추가한 뒤 `/랜덤` 명령이 보이지 않으면 먼저 `npm.cmd run register-commands -- --global`을 실행하고 Discord에서 잠시 기다려 주세요.
 
 토큰은 비밀번호와 같으므로 다른 사람에게 공유하거나 공개 저장소에 올리지 마세요. `.env`는 Git에서 제외됩니다. 토큰이 노출되었다면 개발자 포털에서 재발급하세요. 봇을 계속 온라인으로 두려면 항상 켜져 있는 컴퓨터나 별도 호스팅 서비스에서 실행해야 합니다.
 
@@ -155,14 +179,14 @@ sudo systemctl start identity-v-random-bot.service
 sudo systemctl --no-pager --full status identity-v-random-bot.service
 ```
 
-슬래시 명령 정의를 추가하거나 수정한 경우, 서비스 재시작과 별도로 서버 전용 명령을 다시 등록합니다. root 전용 환경 파일은 일반 사용자가 직접 `source`할 수 없으며, `DOTENV_CONFIG_PATH`만 지정하는 방식에 의존하지 않습니다.
+슬래시 명령 정의를 추가하거나 수정한 경우, 서비스 재시작과 별도로 전역 명령을 다시 등록합니다. 전역 명령 등록은 모든 서버에 영향을 줍니다. root 전용 환경 파일은 일반 사용자가 직접 `source`할 수 없으며, `DOTENV_CONFIG_PATH`만 지정하는 방식에 의존하지 않습니다.
 
 ```bash
 cd /opt/identity-v-random-bot
-sudo bash -c 'set -a; source /etc/identity-v-random-bot.env; set +a; node src/register-commands.js'
+sudo bash -c 'set -a; source /etc/identity-v-random-bot.env; set +a; node src/register-commands.js --global'
 ```
 
-등록 명령은 대상 서버의 애플리케이션 명령 목록을 갱신합니다. 토큰과 실제 환경 파일 내용을 출력하거나 채팅·저장소에 올리지 마세요.
+등록 명령은 같은 이름의 `/랜덤` 명령만 생성하거나 갱신하며 다른 명령은 지우지 않습니다. 테스트 서버에 기존 서버 전용 `/랜덤` 명령이 남아 있으면 전역 명령과 중복 표시될 수 있습니다. 테스트용 명령이 더 이상 필요 없으면 서버 전용 명령만 별도로 삭제하세요. 토큰과 실제 환경 파일 내용을 출력하거나 채팅·저장소에 올리지 마세요.
 
 프로젝트를 `/opt/identity-v-random-bot`에 두고 다음을 실행합니다.
 
