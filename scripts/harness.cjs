@@ -84,14 +84,15 @@ check('persona data and random combinations', () => {
 
 check('persona combination images', () => {
   const { personaPairs } = require(path.join(root, 'src', 'personas.js'));
-  const { personaImage } = require(path.join(root, 'src', 'persona-images.js'));
+  const { iconNames, personaImage } = require(path.join(root, 'src', 'persona-images.js'));
   const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
   for (const group of ['survivor', 'hunter']) {
     const images = new Set();
     for (const pair of personaPairs(group)) {
       const image = personaImage(group, pair);
-      assert(image && fs.existsSync(image.attachment), `${group} persona image missing`);
-      const png = fs.readFileSync(image.attachment);
+      assert(image && (Buffer.isBuffer(image.attachment) || fs.existsSync(image.attachment)), `${group} persona image missing`);
+      assert(Buffer.isBuffer(image.attachment), `${group} persona icons must render without fallback`);
+      const png = Buffer.isBuffer(image.attachment) ? image.attachment : fs.readFileSync(image.attachment);
       assert(png.subarray(0, 8).equals(pngSignature), `${image.name} is not a PNG`);
       assert(png.readUInt32BE(16) === 360 && png.readUInt32BE(20) === 360, `${image.name} has unexpected dimensions`);
       assert(personaImage(group, [...pair].reverse())?.name === image.name, `${image.name} depends on pair order`);
@@ -102,6 +103,56 @@ check('persona combination images', () => {
   assert(personaImage('unknown', [{ clock: '3시' }, { clock: '6시' }]) === null, 'unknown faction must not select an image');
   assert(personaImage('survivor', [{ clock: '3시' }, { clock: '3시' }]) === null, 'duplicate clocks must not select an image');
   assert(personaImage('survivor', [{ clock: '../3시' }, { clock: '6시' }]) === null, 'invalid clocks must not select an image');
+  for (const group of ['survivor', 'hunter']) {
+    for (const clock of ['3시', '6시', '9시', '12시']) {
+      assert(iconNames[group][clock].endsWith('.png'), `${group} ${clock} icon mapping must be PNG`);
+    }
+  }
+});
+
+check('persona icon rendering and fallback', () => {
+  const os = require('node:os');
+  const zlib = require('node:zlib');
+  const { personaPairs } = require(path.join(root, 'src', 'personas.js'));
+  const { iconNames, personaImage } = require(path.join(root, 'src', 'persona-images.js'));
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'persona-icons-'));
+  try {
+    const iconDir = path.join(temporary, 'icons');
+    fs.mkdirSync(iconDir);
+    // 기존 RGBA PNG를 테스트용 아이콘으로 사용합니다.
+    const sample = fs.readFileSync(path.join(root, 'assets', 'personas', 'survivor-3-6.png'));
+    for (const group of ['survivor', 'hunter']) {
+      for (const name of Object.values(iconNames[group])) fs.writeFileSync(path.join(iconDir, name), sample);
+      for (const pair of personaPairs(group)) {
+        const image = personaImage(group, pair, temporary);
+        const reversed = personaImage(group, [...pair].reverse(), temporary);
+        assert(Buffer.isBuffer(image?.attachment), `${group} icons did not render`);
+        assert(image.attachment.equals(reversed.attachment), `${group} image depends on selection order`);
+        assert(image.attachment.readUInt32BE(16) === 360 && image.attachment.readUInt32BE(20) === 360, 'rendered image dimensions mismatch');
+        let offset = 8;
+        const data = [];
+        while (offset + 12 <= image.attachment.length) {
+          const length = image.attachment.readUInt32BE(offset);
+          const type = image.attachment.toString('ascii', offset + 4, offset + 8);
+          if (type === 'IDAT') data.push(image.attachment.subarray(offset + 8, offset + 8 + length));
+          offset += length + 12;
+          if (type === 'IEND') break;
+        }
+        assert(zlib.inflateSync(Buffer.concat(data)).length === (360 * 4 + 1) * 360, 'rendered PNG data invalid');
+      }
+    }
+    const pair = personaPairs('survivor')[0];
+    const fallback = path.join(temporary, 'survivor-3-6.png');
+    fs.writeFileSync(fallback, sample);
+    fs.writeFileSync(path.join(iconDir, iconNames.survivor['3시']), 'invalid PNG');
+    assert(personaImage('survivor', pair, temporary)?.attachment === fallback, 'invalid icon must use fallback');
+    fs.rmSync(path.join(iconDir, iconNames.survivor['6시']));
+    assert(personaImage('survivor', pair, temporary)?.attachment === fallback, 'missing icon must use fallback');
+    fs.rmSync(fallback);
+    assert(personaImage('survivor', pair, temporary) === null, 'missing fallback must return null');
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
 });
 
 check('JavaScript syntax', () => {

@@ -4,10 +4,29 @@
 
 ### 인격 조합
 
-`/랜덤 인격`은 선택한 진영의 네 가지 인격 중 서로 다른 두 개를 뽑습니다. 가능한 여섯 조합은 모두 같은 확률입니다. 결과에는 선택된 두 방향이 강조된 간단한 시계 도식도 함께 표시됩니다. 도식은 게임의 실제 인격 아이콘이 아닌 자체 제작 이미지입니다.
+`/랜덤 인격`은 선택한 진영의 네 가지 인격 중 서로 다른 두 개를 뽑습니다. 가능한 여섯 조합은 모두 같은 확률입니다. 결과에는 선택된 두 방향에 실제 인격 아이콘을 배치한 도식이 표시됩니다. 아이콘을 사용할 수 없으면 기존 숫자 도식으로 대체하고, 도식도 없으면 텍스트만 표시합니다.
 
 - 생존자: 3시(마지막 희망), 6시(위기 모면), 9시(무릎 반사), 12시(플라이휠 효과)
 - 감시자: 3시(히든카드), 6시(만류), 9시(요란법석), 12시(밀폐 공간)
+
+#### 실제 인격 아이콘 출처
+
+`assets/personas/icons/`에 포함된 이미지는 [Identity V Wiki의 인격 문서](https://id5.fandom.com/wiki/Persona_Web)에서 확인한 게임 아이콘을 PNG로 변환한 것입니다. 게임 자산의 재사용 및 재배포 조건은 각 사용자가 확인해야 합니다. 위키의 커뮤니티 콘텐츠 라이선스가 게임 이미지의 사용 허락을 의미한다고 가정하지 마세요.
+
+다음 표는 사용 중인 파일과 원본 출처입니다. 이미지를 교체할 때는 **8비트 RGB 또는 RGBA, 비인터레이스 PNG**로 저장하세요. 브라우저에서 저장한 파일이 WebP라면 확장자만 바꾸지 말고 이미지 편집기로 PNG로 변환해야 합니다.
+
+| 진영 | 인격 | 저장할 파일명 | 위키 이미지 출처 |
+| --- | --- | --- | --- |
+| 생존자 | 3시 마지막 희망 | `borrowed-time.png` | [Borrowedtime.png](https://images.wikia.com/id5/images/c/c9/Borrowedtime.png) |
+| 생존자 | 6시 위기 모면 | `tide-turner.png` | [TideTurner.png](https://images.wikia.com/id5/images/5/53/TideTurner.png) |
+| 생존자 | 9시 무릎 반사 | `knee-jerk-reflex.png` | [Knee_Jerk_Reflex.png](https://images.wikia.com/id5/images/d/d0/Knee_Jerk_Reflex.png) |
+| 생존자 | 12시 플라이휠 효과 | `flywheel-effect.png` | [FlywheelEffect.png](https://images.wikia.com/id5/images/d/d9/FlywheelEffect.png) |
+| 감시자 | 3시 히든카드 | `trump-card.png` | [TrumpCard.png](https://images.wikia.com/id5/images/4/45/TrumpCard.png) |
+| 감시자 | 6시 만류 | `detention.png` | [Detention.png](https://images.wikia.com/id5/images/5/5c/Detention.png) |
+| 감시자 | 9시 요란법석 | `insolence.png` | [Insolence.png](https://images.wikia.com/id5/images/8/8b/Insolence.png) |
+| 감시자 | 12시 밀폐 공간 | `confined-space.png` | [ConfinedSpace.png](https://images.wikia.com/id5/images/7/7d/ConfinedSpace.png) |
+
+선택된 두 아이콘이 모두 있을 때만 아이콘 도식을 생성합니다. 봇이 실행되는 컴퓨터나 VM에도 `assets/personas/icons/`를 배포해야 합니다. Docker 배포에서는 이미지를 다시 빌드하세요.
 
 ## 디스코드 개발자 포털 설정
 
