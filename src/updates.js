@@ -4,13 +4,40 @@ const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function summarizePost(text) {
-  const sentences = text
-    .split(/(?<=[.!?。！？~])\s+|\n+/)
+  const maxLines = /점검|업데이트|패치|서버\s*(?:정비|보수)/.test(text) ? 2 : 3;
+  const sentences = text.replace(/\s+/g, ' ').trim()
+    .split(/(?<=[.!?。！？~])\s+/)
     .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  if (sentences.length <= 2) return text.replace(/\s+/g, ' ').trim();
-  const summary = sentences.slice(0, 2).join(' ');
-  return summary.length > 240 ? `${summary.slice(0, 237)}...` : summary;
+  const lines = [];
+  const addLine = (value) => {
+    if (!value) return;
+    if (value.length <= 240) lines.push(value);
+    else lines.push(`${value.slice(0, 237)}...`);
+  };
+  for (const sentence of sentences) {
+    if (sentence.length > 240 && !sentence.includes(' ')) {
+      addLine(sentence);
+      continue;
+    }
+    const words = sentence.split(' ');
+    let line = '';
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (candidate.length > 240 && line) {
+        addLine(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+      if (line.length > 240) {
+        addLine(line);
+        line = '';
+      }
+    }
+    addLine(line);
+  }
+  return lines.slice(0, maxLines).join('\n');
 }
 
 function parseXProfileHtml(html, now = new Date()) {
