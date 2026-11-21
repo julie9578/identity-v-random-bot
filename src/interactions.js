@@ -5,7 +5,6 @@ const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
 const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
 const { inviteUrl } = require('./invite');
-const { isDedicatedChannel } = require('./channel-cleanup');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 
@@ -191,7 +190,6 @@ function createInteractionHandler(characterGroups, options = {}) {
 
       const text = `${title}\n${description}\n${footer}`;
       const compactLater = () => {
-        if (!interaction.guildId || !isDedicatedChannel(interaction.channel)) return;
         schedule(async () => {
           try {
             await interaction.editReply({ content: compactText, embeds: [], attachments: [], components: [], allowedMentions: { parse: [] } });

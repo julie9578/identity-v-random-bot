@@ -86,7 +86,7 @@ async function main() {
     await handler(character);
     assert.equal(character.calls[0][0], 'defer');
     assert.match(character.calls[1][1].embeds[0].data.description, new RegExp(groups[group][0].name));
-    assert.equal(compactTimers.length, 0, 'non-dedicated channels must not compact results');
+    assert.equal(compactTimers.at(-1).delay, RANDOM_COMPACT_DELAY_MS, 'all channels must compact results');
     const persona = mockInteraction('인격', group);
     await handler(persona);
     assert.equal(persona.calls[0][0], 'defer');
@@ -101,7 +101,7 @@ async function main() {
   await handler(noFiles);
   assert.equal(noFiles.calls[1][1].files, undefined);
   assert.equal(noFiles.calls[1][1].embeds[0].data.thumbnail, undefined);
-  const noImage = createInteractionHandler(groups, { random: () => 0, personaImage: () => { throw Error('broken'); }, logError: silent });
+  const noImage = createInteractionHandler(groups, { random: () => 0, personaImage: () => { throw Error('broken'); }, logError: silent, schedule: (callback, delay) => compactTimers.push({ callback, delay }) });
   const broken = mockInteraction('인격', 'hunter');
   await noImage(broken);
   assert.equal(broken.calls[1][1].files, undefined);
@@ -202,6 +202,22 @@ async function main() {
   assert.match(dedicated.calls.at(-1)[1].content, /생존자 캐릭터/);
   assert.deepEqual(dedicated.calls.at(-1)[1].embeds, []);
   assert.deepEqual(dedicated.calls.at(-1)[1].attachments, []);
+  const ordinaryChannel = mockInteraction('캐릭터', 'hunter');
+  ordinaryChannel.channel = { type: 0, name: '일반' };
+  ordinaryChannel.guildId = 'other-guild';
+  const directMessage = mockInteraction('인격', 'survivor');
+  directMessage.channel = { type: 1 };
+  await Promise.all([handler(ordinaryChannel), handler(directMessage)]);
+  const ordinaryTimer = compactTimers.at(-2);
+  const directTimer = compactTimers.at(-1);
+  assert.equal(ordinaryTimer.delay, RANDOM_COMPACT_DELAY_MS);
+  assert.equal(directTimer.delay, RANDOM_COMPACT_DELAY_MS);
+  await directTimer.callback();
+  await ordinaryTimer.callback();
+  assert.match(ordinaryChannel.calls.at(-1)[1].content, /감시자 캐릭터: 감시자 테스트/);
+  assert.match(directMessage.calls.at(-1)[1].content, /생존자 인격: 3시.*6시/);
+  assert.equal(ordinaryChannel.calls.at(-1)[1].content.includes('\n'), false);
+  assert.deepEqual(directMessage.calls.at(-1)[1].attachments, []);
   const dedicatedPersona = mockInteraction('인격', 'hunter');
   dedicatedPersona.channel = { type: 0, name: '제5인격-봇' };
   dedicatedPersona.guildId = 'g';
@@ -221,7 +237,7 @@ async function main() {
   try {
     const url = groups.survivor[0].image;
     fs.writeFileSync(path.join(cacheDirectory, cacheName(url)), Buffer.from('89504e470d0a1a0a00000000000000000000000000000000', 'hex'));
-    const cached = createInteractionHandler(groups, { random: () => 0, characterImage: (value) => characterImage(value, cacheDirectory), logError: silent });
+    const cached = createInteractionHandler(groups, { random: () => 0, characterImage: (value) => characterImage(value, cacheDirectory), logError: silent, schedule: (callback, delay) => compactTimers.push({ callback, delay }) });
     const cachedInteraction = mockInteraction('캐릭터', 'survivor');
     await cached(cachedInteraction);
     assert.equal(cachedInteraction.calls[1][1].files[0].name, 'character.png');
