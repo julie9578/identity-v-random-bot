@@ -34,7 +34,7 @@ const randomCharacterCommand = new SlashCommandBuilder()
 
 const updateCommand = new SlashCommandBuilder()
   .setName(updateCommandName)
-  .setDescription('제5인격 위키에 게시된 최근 패치 내용을 확인합니다')
+  .setDescription('제5인격 공식 한국 X의 최신 소식을 확인합니다')
   .toJSON();
 
 module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName };

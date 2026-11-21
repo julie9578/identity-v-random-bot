@@ -182,10 +182,13 @@ check('interaction handling and error recovery', () => {
 });
 
 check('update parsing', () => {
-  const { latestPatchFromWikitext } = require(path.join(root, 'src', 'updates.js'));
+  const { latestPatchFromWikitext, parseXProfileHtml } = require(path.join(root, 'src', 'updates.js'));
   const update = latestPatchFromWikitext('==November==\n|-\n|\n!<center>November 5th, 2026 Hotfix</center>\n|-\n|\n;New Map\n*Added [Phosphorescence Disease].\n*Fixed a bug.', new Date('2026-11-21T00:00:00Z'));
   assert(update?.date === 'November 5th, 2026 Hotfix', 'latest update date parsing failed');
   assert(update.bullets.length === 2 && update.bullets[0].includes('Phosphorescence'), 'latest update bullets parsing failed');
+  const x = JSON.stringify({ tweet_results: { id: 'fixture', rest_id: '123', result: { details: { created_at_ms: 1795053602000, full_text: '테스트 게시물\n#제5인격' }, media_entities2: [{ media_url_https: 'https://pbs.twimg.com/media/test.jpg', type: 'photo' }] } } }).replace(/"/g, '\\"').replace(/\\\\n/g, '\\\\n');
+  const posts = parseXProfileHtml(x, new Date('2026-11-21T00:00:00Z'));
+  assert(posts.length === 1 && posts[0].text.includes('테스트 게시물') && posts[0].media.length === 1, 'X post parsing failed');
 });
 
 check('global command registration and invite URL', () => {

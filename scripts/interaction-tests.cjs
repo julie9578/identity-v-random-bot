@@ -61,10 +61,12 @@ async function main() {
   const update = mockInteraction('캐릭터', 'survivor');
   update.commandName = '업데이트';
   update.guildId = 'test-guild';
-  const updateHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async () => ({ date: 'November 5th, 2026 Hotfix', bullets: ['Added a map'], source: 'https://id5.fandom.com/wiki/Patch_Notes/2026' }), logError: silent });
+  const updateHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async () => [{ date: '2026년 11월 5일', text: 'Added a map', media: ['https://pbs.twimg.com/media/test.jpg'], source: 'https://x.com/identity5kr/status/123' }, { date: '2026년 11월 4일', text: 'Fixed a bug', media: [], source: 'https://x.com/identity5kr/status/122' }, { date: '2026년 11월 3일', text: 'New event', media: [], source: 'https://x.com/identity5kr/status/121' }], logError: silent });
   await updateHandler(update);
-  assert.match(update.calls[1][1].embeds[0].data.title, /업데이트/);
+  assert.equal(update.calls[1][1].embeds.length, 3);
   assert.match(update.calls[1][1].embeds[0].data.description, /Added a map/);
+  assert.match(update.calls[1][1].embeds[0].data.description, /이미지 세부 내용/);
+  assert.match(update.calls[1][1].embeds[0].data.thumbnail.url, /pbs\.twimg\.com/);
   const otherGuild = mockInteraction('캐릭터', 'survivor');
   otherGuild.commandName = '업데이트';
   otherGuild.guildId = 'other-guild';

@@ -1,5 +1,47 @@
-const BASE_URL = 'https://id5.fandom.com';
+const X_PROFILE_URL = 'https://x.com/identity5kr';
+const X_STATUS_URL = 'https://x.com/identity5kr/status/';
+const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function parseXProfileHtml(html, now = new Date()) {
+  const posts = [];
+  const seen = new Set();
+  // X embeds its public timeline as JSON escaped inside a JavaScript string.
+  const decoded = html.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  const segments = decoded.split('"tweet_results":');
+  for (const segment of segments.slice(1)) {
+    const id = segment.match(/^\{"id":"[^"]+","rest_id":"(\d+)"/)?.[1];
+    const createdAt = Number(segment.match(/"details":\{[^}]*?"created_at_ms":(\d+)/)?.[1]);
+    const textValue = segment.match(/"full_text":("(?:\\.|[^"\\])*")/)?.[1];
+    if (!id || seen.has(id) || !createdAt || createdAt > now.getTime() || !textValue) continue;
+    let text;
+    try { text = JSON.parse(textValue); } catch { continue; }
+    const source = segment.slice(0, segment.indexOf('"entry_id"') === -1 ? 12000 : segment.indexOf('"entry_id"'));
+    const mediaUrl = source.match(/"media_url_https":"(https:\/\/pbs\.twimg\.com\/[^"\\]+)"/)?.[1];
+    const media = mediaUrl && mediaUrl.startsWith(X_MEDIA_URL) ? [mediaUrl] : [];
+    const video = /"type":"(?:video|animated_gif)"/.test(source);
+    text = text.replace(/https:\/\/t\.co\/\w+/g, '').replace(/^\s*#.*$/gm, '').replace(/^\s*바로가기:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) continue;
+    posts.push({ id, text: text.length > 700 ? `${text.slice(0, 697)}...` : text, createdAt, media, video });
+    seen.add(id);
+  }
+  return posts.sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
+}
+
+async function fetchLatestXPosts(fetcher = fetch, now = new Date()) {
+  const response = await fetcher(X_PROFILE_URL, {
+    signal: AbortSignal.timeout(8000),
+    headers: { 'User-Agent': 'identity-v-random-bot/1.0 (Discord update command)' },
+  });
+  if (!response.ok) throw new Error(`X HTTP ${response.status}`);
+  const posts = parseXProfileHtml(await response.text(), now);
+  if (posts.length < 3) throw new Error('X 최신 게시글을 충분히 읽을 수 없습니다.');
+  return posts.map((post) => ({
+    ...post,
+    date: new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(post.createdAt)),
+    source: `${X_STATUS_URL}${post.id}`,
+  }));
+}
 
 function stripWiki(text) {
   return text
@@ -50,4 +92,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { fetchLatestUpdate, latestPatchFromWikitext, stripWiki };
+module.exports = { fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki };

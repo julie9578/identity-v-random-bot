@@ -3,7 +3,7 @@ const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubc
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
-const { fetchLatestUpdate } = require('./updates');
+const { fetchLatestXPosts } = require('./updates');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -25,7 +25,7 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseImage = options.personaImage || personaImage;
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
-  const fetchUpdate = options.fetchUpdate || fetchLatestUpdate;
+  const fetchUpdate = options.fetchUpdate || fetchLatestXPosts;
 
   return async function handleInteraction(interaction) {
     if (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName].includes(interaction.commandName)) return;
@@ -37,20 +37,24 @@ function createInteractionHandler(characterGroups, options = {}) {
           return;
         }
         await interaction.deferReply();
-        const update = await fetchUpdate();
-        const text = `🛠️ 위키 최신 패치 (${update.date})\n${update.bullets.map((item) => `• ${item}`).join('\n') || '표시할 항목이 없습니다.'}\n출처: ${update.source}\n※ 비공식 위키의 영문 발췌이며 실제 게임 업데이트와 차이가 있을 수 있습니다.`;
+        const updates = await fetchUpdate();
+        const text = `📢 제5인격 최신 소식\n${updates.map((update) => `${update.date}\n${update.text.slice(0, 450)}\n${update.media.length && !update.video ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
         if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
           await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
           return;
         }
-        const embed = new EmbedBuilder()
-          .setColor(0x5865f2)
-          .setTitle('🛠️ 위키 최근 패치 업데이트')
-          .setDescription(`**${update.date}**\n${update.bullets.map((item) => `• ${item}`).join('\n') || '표시할 항목이 없습니다.'}\n\n[위키 원문 보기](${update.source})`)
-          .setFooter({ text: '비공식 위키의 영문 발췌 · 실제 게임 업데이트와 차이가 있을 수 있습니다.' })
-          .setURL(update.source);
+        const embeds = updates.map((update, index) => {
+          const mediaNote = update.video ? '\n\n🎬 동영상은 원본 게시글에서 확인해 주세요.' : update.media.length ? '\n\n🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.' : '';
+          const embed = new EmbedBuilder()
+            .setColor(0x5865f2)
+            .setTitle(`${index + 1}. ${update.date}`)
+            .setDescription(`${update.text}${mediaNote}\n\n[원본 게시글 보기](${update.source})`)
+            .setURL(update.source);
+          if (update.media[0]) embed.setThumbnail(update.media[0]);
+          return embed;
+        });
         try {
-          await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
+          await interaction.editReply({ content: '📢 제5인격 최신 소식 · 공식 한국 X 계정', embeds, allowedMentions: { parse: [] } });
         } catch {
           await interaction.editReply({ content: text, embeds: [], allowedMentions: { parse: [] } });
         }
