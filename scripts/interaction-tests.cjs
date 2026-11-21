@@ -161,7 +161,7 @@ async function main() {
   const makeChannelInteraction = ({ userCanManage = true, botCanManage = true, existing = null } = {}) => {
     const interaction = mockInteraction('캐릭터', 'survivor');
     interaction.commandName = '채널생성';
-    interaction.guildId = 'guild-1';
+    interaction.guildId = '98765432109876543';
     interaction.inGuild = () => true;
     interaction.memberPermissions = new PermissionsBitField(userCanManage ? [PermissionFlagsBits.ManageChannels] : []);
     interaction.guild = {
@@ -177,8 +177,10 @@ async function main() {
   await handler(deniedUser);
   assert.match(deniedUser.calls[0][1].content, /채널 관리/);
   const deniedBot = makeChannelInteraction({ botCanManage: false });
+  deniedBot.applicationId = '12345678901234567';
   await handler(deniedBot);
   assert.match(deniedBot.calls[1][1].content, /봇에.*채널 관리/);
+  assert.match(deniedBot.calls[1][1].components[0].components[0].data.url, /guild_id=98765432109876543/);
   const exists = makeChannelInteraction({ existing: { id: '456', type: 0, name: '제5인격-봇' } });
   await handler(exists);
   assert.match(exists.calls[1][1].content, /456/);

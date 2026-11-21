@@ -1,6 +1,6 @@
 const { OAuth2Scopes, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 
-function inviteUrl(clientId) {
+function inviteUrl(clientId, guildId) {
   if (typeof clientId !== 'string' || !/^\d{17,20}$/.test(clientId)) {
     throw new Error('올바른 CLIENT_ID를 설정해 주세요.');
   }
@@ -14,6 +14,13 @@ function inviteUrl(clientId) {
     PermissionFlagsBits.AttachFiles,
     PermissionFlagsBits.ManageChannels,
   ]).bitfield.toString());
+  if (guildId !== undefined) {
+    if (typeof guildId !== 'string' || !/^\d{17,20}$/.test(guildId)) {
+      throw new Error('올바른 서버 ID가 필요합니다.');
+    }
+    url.searchParams.set('guild_id', guildId);
+    url.searchParams.set('disable_guild_select', 'true');
+  }
   return url.toString();
 }
 

@@ -4,6 +4,7 @@ const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
 const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
+const { inviteUrl } = require('./invite');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -98,7 +99,15 @@ function createInteractionHandler(characterGroups, options = {}) {
           }
           const me = await interaction.guild.members.fetchMe();
           if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
-            await interaction.editReply({ content: '봇에 **채널 관리** 권한이 필요해요. 서버 관리자가 봇 역할에 권한을 추가한 뒤 다시 시도해 주세요.' });
+            const authorization = inviteUrl(interaction.applicationId, interaction.guildId);
+            const components = [new ActionRowBuilder().addComponents(new ButtonBuilder()
+              .setLabel('봇 권한 승인하기')
+              .setStyle(ButtonStyle.Link)
+              .setURL(authorization))];
+            await interaction.editReply({
+              content: '봇에 **채널 관리** 권한이 필요해요. 서버 관리자가 아래 버튼에서 요청 권한을 확인하고 승인해 주세요. 승인 후 `/채널생성`을 다시 실행해 주세요.\n승인 후에도 작동하지 않으면 서버 설정 → 역할에서 봇 역할의 채널 관리 권한을 확인해 주세요.',
+              components,
+            });
             return;
           }
           const channel = await interaction.guild.channels.create({
