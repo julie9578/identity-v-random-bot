@@ -24,13 +24,15 @@ async function main() {
   assert.equal(errors.length, 1);
 
   const removed = [];
-  const older = { id: '100', author: { id: 'bot' }, interactionMetadata: {}, delete: async () => removed.push('100') };
+  const older = { id: '100', author: { id: 'bot' }, interaction: { commandName: '업데이트' }, delete: async () => removed.push('100') };
   const unrelated = { id: '101', author: { id: 'other' }, interactionMetadata: {}, delete: async () => removed.push('101') };
   const ordinary = { id: '102', author: { id: 'bot' }, delete: async () => removed.push('102') };
   const response = { id: '103', author: { id: 'bot' }, interactionMetadata: {}, delete: async () => removed.push('103') };
+  const random = { id: '99', author: { id: 'bot' }, interaction: { commandName: '랜덤' }, delete: async () => removed.push('99') };
+  const unknown = { id: '98', author: { id: 'bot' }, interactionMetadata: {}, delete: async () => removed.push('98') };
   channel.permissionsFor = () => ({ has: () => true });
-  channel.messages = { fetch: async () => new Map([[older.id, older], [unrelated.id, unrelated], [ordinary.id, ordinary], [response.id, response]]) };
-  const makeInteraction = (id, result) => ({ id, channelId: 'c', guildId: 'g', channel, client: { user: { id: 'bot' } }, replied: true, deferred: true, ephemeral: false, commandName: '랜덤', isChatInputCommand: () => true, fetchReply: async () => result });
+  channel.messages = { fetch: async () => new Map([[older.id, older], [unrelated.id, unrelated], [ordinary.id, ordinary], [response.id, response], [random.id, random], [unknown.id, unknown]]) };
+  const makeInteraction = (id, result) => ({ id, channelId: 'c', guildId: 'g', channel, client: { user: { id: 'bot' } }, replied: true, deferred: true, ephemeral: false, commandName: '업데이트', isChatInputCommand: () => true, fetchReply: async () => result });
   const first = makeInteraction('1000', response);
   const key = cleanup.beginInteraction(first);
   await cleanup.finishInteraction(first, key);
@@ -43,8 +45,9 @@ async function main() {
   await cleanup.finishInteraction(earlier, key);
   assert.equal(removed.at(-1), '104');
   const excluded = makeInteraction('1003', response);
-  excluded.commandName = '채널생성';
+  excluded.commandName = '랜덤';
   assert.equal(cleanup.beginInteraction(excluded), null);
+  assert.deepEqual(removed, ['100', '104']);
   console.log('PASS dedicated channel cleanup tests');
 }
 
