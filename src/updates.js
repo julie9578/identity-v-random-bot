@@ -3,6 +3,16 @@ const X_STATUS_URL = 'https://x.com/identity5kr/status/';
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+function summarizePost(text) {
+  const sentences = text
+    .split(/(?<=[.!?。！？~])\s+|\n+/)
+    .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  if (sentences.length <= 2) return text.replace(/\s+/g, ' ').trim();
+  const summary = sentences.slice(0, 2).join(' ');
+  return summary.length > 240 ? `${summary.slice(0, 237)}...` : summary;
+}
+
 function parseXProfileHtml(html, now = new Date()) {
   const posts = [];
   const seen = new Set();
@@ -22,7 +32,7 @@ function parseXProfileHtml(html, now = new Date()) {
     const video = /"type":"(?:video|animated_gif)"/.test(source);
     text = text.replace(/https:\/\/t\.co\/\w+/g, '').replace(/^\s*#.*$/gm, '').replace(/^\s*바로가기:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) continue;
-    posts.push({ id, text: text.length > 700 ? `${text.slice(0, 697)}...` : text, createdAt, media, video });
+    posts.push({ id, text, summary: summarizePost(text), createdAt, media, video });
     seen.add(id);
   }
   return posts.sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
@@ -92,4 +102,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki };
+module.exports = { fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };

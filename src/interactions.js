@@ -38,7 +38,7 @@ function createInteractionHandler(characterGroups, options = {}) {
         }
         await interaction.deferReply();
         const updates = await fetchUpdate();
-        const text = `📢 제5인격 최신 소식\n${updates.map((update) => `${update.date}\n${update.text.slice(0, 450)}\n${update.media.length && !update.video ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
+        const text = `📢 제5인격 최신 소식\n${updates.map((update) => `${update.date}\n${update.summary}\n${update.media.length && !update.video ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
         if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
           await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
           return;
@@ -48,7 +48,7 @@ function createInteractionHandler(characterGroups, options = {}) {
           const embed = new EmbedBuilder()
             .setColor(0x5865f2)
             .setTitle(`${index + 1}. ${update.date}`)
-            .setDescription(`${update.text}${mediaNote}\n\n[원본 게시글 보기](${update.source})`)
+            .setDescription(`${update.summary}${mediaNote}\n\n[원본 게시글 보기](${update.source})`)
             .setURL(update.source);
           if (update.media[0]) embed.setThumbnail(update.media[0]);
           return embed;
