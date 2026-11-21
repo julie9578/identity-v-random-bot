@@ -171,7 +171,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/updates.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/updates.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -180,6 +180,11 @@ check('JavaScript syntax', () => {
 check('interaction handling and error recovery', () => {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'interaction-tests.cjs')], { encoding: 'utf8' });
   assert(result.status === 0, result.stderr || result.stdout || 'interaction tests failed');
+});
+
+check('dedicated channel cleanup', () => {
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'channel-cleanup-tests.cjs')], { encoding: 'utf8' });
+  assert(result.status === 0, result.stderr || result.stdout || 'channel cleanup tests failed');
 });
 
 check('update parsing', () => {
@@ -220,7 +225,7 @@ check('global command registration and invite URL', () => {
   assert(registrationConfig(['--guild'], { DISCORD_TOKEN: 'token', CLIENT_ID: '12345678901234567', GUILD_ID: '98765432109876543' }).global === false, 'guild registration mode missing');
   const invite = new URL(inviteUrl('12345678901234567'));
   assert(invite.searchParams.get('scope') === 'bot applications.commands', 'invite scopes missing');
-  assert(invite.searchParams.get('permissions') === '52240', 'invite permissions mismatch');
+  assert(invite.searchParams.get('permissions') === '125968', 'invite permissions mismatch');
   const guildInvite = new URL(inviteUrl('12345678901234567', '98765432109876543'));
   assert(guildInvite.searchParams.get('disable_guild_select') === 'true' && guildInvite.searchParams.get('guild_id') === '98765432109876543', 'guild invite settings missing');
 });

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Events, GatewayIntentBits } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('./interactions');
+const { createChannelCleanup } = require('./channel-cleanup');
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
 let characterGroups;
@@ -15,13 +16,24 @@ try {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`${readyClient.user.tag} 봇이 준비되었습니다.`);
 });
 
-client.on(Events.InteractionCreate, createInteractionHandler(characterGroups));
+const cleanup = createChannelCleanup();
+const handleInteraction = createInteractionHandler(characterGroups);
+client.on(Events.InteractionCreate, async (interaction) => {
+  try {
+    const key = cleanup.beginInteraction(interaction);
+    await handleInteraction(interaction);
+    await cleanup.finishInteraction(interaction, key);
+  } catch {
+    console.error('명령어 정리 중 오류가 발생했습니다.');
+  }
+});
+client.on(Events.MessageCreate, cleanup.onMessage);
 client.on(Events.Error, () => console.error('Discord 연결 오류가 발생했습니다. 연결 상태를 확인해 주세요.'));
 
 if (!process.env.DISCORD_TOKEN) {

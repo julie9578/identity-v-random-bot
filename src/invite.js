@@ -13,6 +13,8 @@ function inviteUrl(clientId, guildId) {
     PermissionFlagsBits.EmbedLinks,
     PermissionFlagsBits.AttachFiles,
     PermissionFlagsBits.ManageChannels,
+    PermissionFlagsBits.ManageMessages,
+    PermissionFlagsBits.ReadMessageHistory,
   ]).bitfield.toString());
   if (guildId !== undefined) {
     if (typeof guildId !== 'string' || !/^\d{17,20}$/.test(guildId)) {
