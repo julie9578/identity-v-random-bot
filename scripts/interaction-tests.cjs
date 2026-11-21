@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
-const { createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
+const { RANDOM_COMPACT_DELAY_MS, createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
 const { registerCommands } = require('../src/register-commands');
 const { createCachedXPostsFetcher } = require('../src/updates');
 const { cacheName, characterImage } = require('../src/character-images');
@@ -30,6 +30,7 @@ function mockInteraction(subcommand, group, permissions = null) {
 }
 
 async function main() {
+  const compactTimers = [];
   let time = 100000;
   let fetchCount = 0;
   let resolveFetch;
@@ -79,12 +80,13 @@ async function main() {
   }
   const silent = () => {};
   const fakeImage = { attachment: Buffer.from('test'), name: 'test.png' };
-  const handler = createInteractionHandler(groups, { random: () => 0, personaImage: () => fakeImage, logError: silent });
+  const handler = createInteractionHandler(groups, { random: () => 0, personaImage: () => fakeImage, logError: silent, schedule: (callback, delay) => compactTimers.push({ callback, delay }) });
   for (const group of ['survivor', 'hunter']) {
     const character = mockInteraction('캐릭터', group);
     await handler(character);
     assert.equal(character.calls[0][0], 'defer');
     assert.match(character.calls[1][1].embeds[0].data.description, new RegExp(groups[group][0].name));
+    assert.equal(compactTimers.length, 0, 'non-dedicated channels must not compact results');
     const persona = mockInteraction('인격', group);
     await handler(persona);
     assert.equal(persona.calls[0][0], 'defer');
@@ -190,6 +192,31 @@ async function main() {
   assert.equal(create.calls[1][0], 'create');
   assert.equal(create.calls[1][1].name, '제5인격-봇');
   assert.match(create.calls[2][1].content, /123/);
+  const dedicated = mockInteraction('캐릭터', 'survivor');
+  dedicated.channel = { type: 0, name: '제5인격-봇' };
+  dedicated.guildId = 'g';
+  await handler(dedicated);
+  const compactTimer = compactTimers.at(-1);
+  assert.equal(compactTimer.delay, RANDOM_COMPACT_DELAY_MS);
+  await compactTimer.callback();
+  assert.match(dedicated.calls.at(-1)[1].content, /생존자 캐릭터/);
+  assert.deepEqual(dedicated.calls.at(-1)[1].embeds, []);
+  assert.deepEqual(dedicated.calls.at(-1)[1].attachments, []);
+  const dedicatedPersona = mockInteraction('인격', 'hunter');
+  dedicatedPersona.channel = { type: 0, name: '제5인격-봇' };
+  dedicatedPersona.guildId = 'g';
+  await handler(dedicatedPersona);
+  const personaTimer = compactTimers.at(-1);
+  assert.equal(personaTimer.delay, RANDOM_COMPACT_DELAY_MS);
+  await personaTimer.callback();
+  assert.match(dedicatedPersona.calls.at(-1)[1].content, /감시자 인격: 3시.*6시/);
+  assert.match(dedicated.calls.at(-1)[1].content, /생존자 캐릭터/);
+  const failedCompact = mockInteraction('캐릭터', 'survivor');
+  failedCompact.channel = { type: 0, name: '제5인격-봇' };
+  failedCompact.guildId = 'g';
+  await handler(failedCompact);
+  failedCompact.editReply = async () => { throw new Error('message deleted'); };
+  await compactTimers.at(-1).callback();
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;

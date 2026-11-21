@@ -5,6 +5,9 @@ const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
 const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
 const { inviteUrl } = require('./invite');
+const { isDedicatedChannel } = require('./channel-cleanup');
+
+const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -26,6 +29,7 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseImage = options.personaImage || personaImage;
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
+  const schedule = options.schedule || setTimeout;
   const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
   const channelName = '제5인격-봇';
   const pendingChannelCreates = new Set();
@@ -146,12 +150,14 @@ function createInteractionHandler(characterGroups, options = {}) {
       let footer;
       let image;
       let thumbnail;
+      let compactText;
 
       if (subcommand === randomPersonaSubcommandName) {
         const personas = pickPersonaPair(group, random);
         if (!personas) throw new Error('인격 조합을 찾을 수 없습니다.');
         title = `🎲 ${factionName} 인격 추천`;
         description = personas.map((persona) => `**${persona.clock} (${persona.name})**`).join(' + ');
+        compactText = `🎲 ${factionName} 인격: ${personas.map((persona) => `${persona.clock} (${persona.name})`).join(' + ')}`;
         footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomPersonaSubcommandName} 명령어를 사용하세요.`;
         if (useEmbeds && canUse(interaction, PermissionFlagsBits.AttachFiles)) {
           try {
@@ -168,6 +174,7 @@ function createInteractionHandler(characterGroups, options = {}) {
         if (!character || typeof character.name !== 'string' || !character.name.trim()) throw new Error('캐릭터 데이터가 유효하지 않습니다.');
         title = `🎲 ${factionName} 추천`;
         description = `이번에 선택된 캐릭터는 **${character.name}** 입니다!`;
+        compactText = `🎲 ${factionName} 캐릭터: ${character.name.replace(/\s+/g, ' ').trim()}`;
         footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 사용하세요.`;
         const url = validImageUrl(character.image);
         if (url) {
@@ -183,8 +190,19 @@ function createInteractionHandler(characterGroups, options = {}) {
       }
 
       const text = `${title}\n${description}\n${footer}`;
+      const compactLater = () => {
+        if (!interaction.guildId || !isDedicatedChannel(interaction.channel)) return;
+        schedule(async () => {
+          try {
+            await interaction.editReply({ content: compactText, embeds: [], attachments: [], components: [], allowedMentions: { parse: [] } });
+          } catch {
+            logError('랜덤 결과를 간단히 표시하지 못했습니다. 기존 결과는 그대로 유지됩니다.');
+          }
+        }, RANDOM_COMPACT_DELAY_MS);
+      };
       if (!useEmbeds) {
         await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
+        compactLater();
         return;
       }
       const embed = new EmbedBuilder()
@@ -199,6 +217,7 @@ function createInteractionHandler(characterGroups, options = {}) {
         // 파일 또는 임베드 권한이 변경되었거나 전송이 실패한 경우 텍스트로 한 번 더 시도합니다.
         await interaction.editReply({ content: text, embeds: [], attachments: [], allowedMentions: { parse: [] } });
       }
+      compactLater();
     } catch (error) {
       // Discord API 오류 객체에는 요청 정보가 포함될 수 있으므로 내용을 로그에 남기지 않습니다.
       logError('명령어 처리에 실패했습니다. 권한과 봇 상태를 확인해 주세요.');
@@ -218,4 +237,4 @@ function createInteractionHandler(characterGroups, options = {}) {
   };
 }
 
-module.exports = { createInteractionHandler, validateCharacterGroups };
+module.exports = { RANDOM_COMPACT_DELAY_MS, createInteractionHandler, validateCharacterGroups };
