@@ -3,12 +3,29 @@ const X_STATUS_URL = 'https://x.com/identity5kr/status/';
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+function rewriteNoticeSentence(sentence) {
+  return sentence
+    .replace(/^방문객\s*여러분은\s+/, '')
+    .replace(/(이벤트\s*임무를\s*완료)하고\s+/g, '$1하면 ')
+    .replace(/공개한다네(?=[~.!?。！？]|$)/g, '공개합니다')
+    .replace(/시작된다네(?=[~.!?。！？]|$)/g, '시작됩니다')
+    .replace(/찾아온다네(?=[~.!?。！？]|$)/g, '찾아옵니다')
+    .replace(/이어진다네(?=[~.!?。！？]|$)/g, '이어집니다')
+    .replace(/획득할\s*수\s*있다네(?=[~.!?。！？]|$)/g, '획득할 수 있습니다')
+    .replace(/확인해\s*주시기\s*바란다네(?=[~.!?。！？]|$)/g, '확인해 주세요')
+    .replace(/확인해\s*주시게나(?=[~.!?。！？]|$)/g, '확인해 주세요')
+    .replace(/(공개합니다|시작됩니다|찾아옵니다|이어집니다|획득할 수 있습니다|확인해 주세요)~+/g, '$1.')
+    .trim();
+}
+
 function summarizePost(text) {
   const maxLines = /점검|업데이트|패치|서버\s*(?:정비|보수)/.test(text) ? 2 : 3;
   const sentences = text.replace(/\s+/g, ' ').trim()
     .split(/(?<=[.!?。！？~])\s+/)
     .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+    .filter((sentence) => sentence && !/^방문객(?:님|\s*여러분)[!,.，\s]*안녕하신가[~.!?。！？]*$/.test(sentence))
+    .map(rewriteNoticeSentence);
+  if (!sentences.length) return text.replace(/\s+/g, ' ').trim();
   const lines = [];
   const addLine = (value) => {
     if (!value) return;

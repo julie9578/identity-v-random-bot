@@ -193,7 +193,13 @@ check('update parsing', () => {
   assert(summarizePost('업데이트 첫 번째 안내입니다. 두 번째 일정입니다. 세 번째 내용입니다.') === '업데이트 첫 번째 안내입니다.\n두 번째 일정입니다.', 'update posts should have at most two lines');
   assert(summarizePost('이벤트 첫 번째 안내입니다. 두 번째 일정입니다. 세 번째 보상입니다. 네 번째 안내입니다.') === '이벤트 첫 번째 안내입니다.\n두 번째 일정입니다.\n세 번째 보상입니다.', 'event posts should have at most three lines');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
-  assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '방문객 여러분은 이벤트 임무를 완료하고 컬래버 스킨을 무료로 획득할 수 있다네~', 'wrapped lines should stay together');
+  assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
+  assert(summarizePost('방문객님 안녕하신가~\n11월 19일 09시부터 업데이트가 시작된다네~') === '11월 19일 09시부터 업데이트가 시작됩니다.', 'maintenance greeting and ending should be rewritten');
+  assert(summarizePost('방문객님 안녕하신가~') === '방문객님 안녕하신가~', 'greeting-only posts must not be empty');
+  assert(summarizePost('눈 아이가 11월 26일 찾아온다네~ PV를 공개한다네~') === '눈 아이가 11월 26일 찾아옵니다.\nPV를 공개합니다.', 'known endings should be rewritten');
+  assert(summarizePost('스킨을 무료로 획득할 수 없다네~') === '스킨을 무료로 획득할 수 없다네~', 'unknown and negative endings must not be changed');
+  assert(summarizePost('무료로 획득할 수 있다네요~') === '무료로 획득할 수 있다네요~', 'ending conversion must not alter longer words');
+  assert(summarizePost('업데이트 점검 내용입니다. 유지 보수는 없습니다.') === '업데이트 점검 내용입니다.\n유지 보수는 없습니다.', 'existing polite endings must be preserved');
   assert(summarizePost('짧은 이벤트입니다.') === '짧은 이벤트입니다.', 'short posts should not gain empty lines');
   assert(summarizePost('가'.repeat(300)).length === 240, 'long lines should be limited');
 });
