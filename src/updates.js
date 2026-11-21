@@ -1,5 +1,8 @@
-const X_PROFILE_URL = 'https://x.com/identity5kr';
-const X_STATUS_URL = 'https://x.com/identity5kr/status/';
+const X_PROFILES = {
+  kr: { label: '한국어', handle: 'identity5kr', profileUrl: 'https://x.com/identity5kr', statusPrefix: 'https://x.com/identity5kr/status/' },
+  jp: { label: '일본어', handle: 'IdentityVJP', profileUrl: 'https://x.com/IdentityVJP', statusPrefix: 'https://x.com/IdentityVJP/status/' },
+  en: { label: '영어', handle: 'GameIdentityV', profileUrl: 'https://x.com/GameIdentityV', statusPrefix: 'https://x.com/GameIdentityV/status/' },
+};
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const X_CACHE_TTL_MS = 60 * 60 * 1000;
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -58,7 +61,7 @@ function summarizePost(text) {
   return lines.slice(0, maxLines).join('\n');
 }
 
-function parseXProfileHtml(html, now = new Date()) {
+function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr) {
   const posts = [];
   const seen = new Set();
   // X embeds its public timeline as JSON escaped inside a JavaScript string.
@@ -77,45 +80,43 @@ function parseXProfileHtml(html, now = new Date()) {
     const video = /"type":"(?:video|animated_gif)"/.test(source);
     text = text.replace(/https:\/\/t\.co\/\w+/g, '').replace(/^\s*#.*$/gm, '').replace(/^\s*바로가기:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) continue;
-    posts.push({ id, text, summary: summarizePost(text), createdAt, media, video });
+    posts.push({ id, text, summary: summarizePost(text), createdAt, media, video, source: `${profile.statusPrefix}${id}` });
     seen.add(id);
   }
   return posts.sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
 }
 
-async function fetchLatestXPosts(fetcher = fetch, now = new Date()) {
-  const response = await fetcher(X_PROFILE_URL, {
+async function fetchLatestXPosts(fetcher = fetch, now = new Date(), language = 'kr') {
+  const profile = X_PROFILES[language] || X_PROFILES.kr;
+  const response = await fetcher(profile.profileUrl, {
     signal: AbortSignal.timeout(8000),
     headers: { 'User-Agent': 'identity-v-random-bot/1.0 (Discord update command)' },
   });
   if (!response.ok) throw new Error(`X HTTP ${response.status}`);
-  const posts = parseXProfileHtml(await response.text(), now);
+  const posts = parseXProfileHtml(await response.text(), now, profile);
   if (posts.length < 3) throw new Error('X 최신 게시글을 충분히 읽을 수 없습니다.');
   return posts.map((post) => ({
     ...post,
     date: new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(post.createdAt)),
-    source: `${X_STATUS_URL}${post.id}`,
   }));
 }
-
 function createCachedXPostsFetcher(fetchPosts = fetchLatestXPosts, options = {}) {
+  const caches = new Map();
+  const flights = new Map();
   const now = options.now || Date.now;
-  const ttl = options.ttlMs ?? X_CACHE_TTL_MS;
-  let cache = null;
-  let inFlight = null;
-
-  return function getCachedXPosts() {
+  const cacheTtl = options.ttlMs ?? X_CACHE_TTL_MS;
+  return function getCachedXPosts(language = 'kr') {
     const currentTime = now();
-    if (cache && currentTime >= cache.fetchedAt && currentTime - cache.fetchedAt < ttl) {
+    const cache = caches.get(language);
+    if (cache && currentTime >= cache.fetchedAt && currentTime - cache.fetchedAt < cacheTtl) {
       return Promise.resolve(cache.posts);
     }
-    if (inFlight) return inFlight;
-
-    // 요청을 합치고 성공한 결과만 저장합니다. 실패 시 다음 호출에서 다시 시도합니다.
-    inFlight = Promise.resolve().then(fetchPosts).then((posts) => {
-      cache = { posts, fetchedAt: now() };
+    if (flights.has(language)) return flights.get(language);
+    const inFlight = Promise.resolve().then(() => fetchPosts(fetch, new Date(), language)).then((posts) => {
+      caches.set(language, { posts, fetchedAt: now() });
       return posts;
-    }).finally(() => { inFlight = null; });
+    }).finally(() => { flights.delete(language); });
+    flights.set(language, inFlight);
     return inFlight;
   };
 }
@@ -169,4 +170,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };
+module.exports = { X_PROFILES, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };

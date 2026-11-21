@@ -3,6 +3,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const randomCharacterSubcommandName = '캐릭터';
 const randomPersonaSubcommandName = '인격';
 const updateCommandName = '업데이트';
+const newsCommandName = '소식';
 
 function addFactionOption(option, description) {
   return option
@@ -37,4 +38,9 @@ const updateCommand = new SlashCommandBuilder()
   .setDescription('제5인격 공식 한국 X의 최신 소식을 확인합니다')
   .toJSON();
 
-module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName };
+const newsCommand = new SlashCommandBuilder()
+  .setName(newsCommandName)
+  .setDescription('공식 한국·일본·영어권 소식을 버튼으로 전환해 확인합니다')
+  .toJSON();
+
+module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, newsCommand, newsCommandName };

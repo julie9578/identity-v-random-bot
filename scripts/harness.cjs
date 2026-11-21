@@ -73,6 +73,8 @@ check('Discord slash command definition', () => {
   }
   const { updateCommand, updateCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(updateCommand.name === updateCommandName && updateCommand.description, 'update command missing');
+  const { newsCommand } = require(path.join(root, 'src', 'commands.js'));
+  assert(newsCommand.name === '소식', 'detailed news command missing');
 });
 
 check('persona data and random combinations', () => {

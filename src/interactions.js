@@ -1,9 +1,9 @@
-const { EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName } = require('./commands');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, newsCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
-const { createCachedXPostsFetcher, fetchLatestXPosts } = require('./updates');
+const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts } = require('./updates');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -26,34 +26,69 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
   const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
+  const testGuildId = options.testGuildId;
+
+  const buttons = (selected) => [new ActionRowBuilder().addComponents(
+    ...Object.entries(X_PROFILES).map(([code, profile]) => new ButtonBuilder()
+      .setCustomId(`news:${code}`)
+      .setLabel(profile.label)
+      .setStyle(code === selected ? ButtonStyle.Primary : ButtonStyle.Secondary)
+      .setDisabled(code === selected)),
+  )];
+
+  async function showNews(interaction, language, detailed) {
+    const updates = await fetchUpdate(language);
+    const profile = X_PROFILES[language];
+    const excerpt = (update) => detailed ? update.text.slice(0, 1200) : update.summary;
+    const text = `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
+    const components = detailed ? buttons(language) : [];
+    if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
+      await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
+      return;
+    }
+    const embeds = updates.map((update, index) => {
+      const mediaNote = update.video ? '\n\n🎬 동영상은 원본 게시글에서 확인해 주세요.' : update.media.length ? '\n\n🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.' : '';
+      const embed = new EmbedBuilder()
+        .setColor(0x5865f2)
+        .setTitle(`${index + 1}. ${update.date}`)
+        .setDescription(`${excerpt(update)}${mediaNote}\n\n[원본 게시글 보기](${update.source})`)
+        .setURL(update.source);
+      if (update.media[0]) embed.setThumbnail(update.media[0]);
+      return embed;
+    });
+    try {
+      await interaction.editReply({ content: `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${detailed ? ' · 원문 언어로 표시' : ''}`, embeds, components, allowedMentions: { parse: [] } });
+    } catch {
+      await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
+    }
+  }
 
   return async function handleInteraction(interaction) {
-    if (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName].includes(interaction.commandName)) return;
+    const isNewsButton = interaction.isButton?.() && /^news:(kr|jp|en)$/.test(interaction.customId);
+    if (!isNewsButton && (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName, newsCommandName].includes(interaction.commandName))) return;
 
     try {
-      if (interaction.commandName === updateCommandName) {
-        await interaction.deferReply();
-        const updates = await fetchUpdate();
-        const text = `📢 제5인격 최신 소식\n${updates.map((update) => `${update.date}\n${update.summary}\n${update.media.length && !update.video ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
-        if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
-          await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
+      if (isNewsButton) {
+        if (!testGuildId || interaction.guildId !== testGuildId) {
+          await interaction.reply({ content: '이 기능은 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
           return;
         }
-        const embeds = updates.map((update, index) => {
-          const mediaNote = update.video ? '\n\n🎬 동영상은 원본 게시글에서 확인해 주세요.' : update.media.length ? '\n\n🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.' : '';
-          const embed = new EmbedBuilder()
-            .setColor(0x5865f2)
-            .setTitle(`${index + 1}. ${update.date}`)
-            .setDescription(`${update.summary}${mediaNote}\n\n[원본 게시글 보기](${update.source})`)
-            .setURL(update.source);
-          if (update.media[0]) embed.setThumbnail(update.media[0]);
-          return embed;
-        });
-        try {
-          await interaction.editReply({ content: '📢 제5인격 최신 소식 · 공식 한국 X 계정', embeds, allowedMentions: { parse: [] } });
-        } catch {
-          await interaction.editReply({ content: text, embeds: [], allowedMentions: { parse: [] } });
+        await interaction.deferUpdate();
+        await showNews(interaction, interaction.customId.slice(5), true);
+        return;
+      }
+      if (interaction.commandName === newsCommandName) {
+        if (!testGuildId || interaction.guildId !== testGuildId) {
+          await interaction.reply({ content: '이 기능은 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
+          return;
         }
+        await interaction.deferReply();
+        await showNews(interaction, 'kr', true);
+        return;
+      }
+      if (interaction.commandName === updateCommandName) {
+        await interaction.deferReply();
+        await showNews(interaction, 'kr', false);
         return;
       }
       const subcommand = interaction.options.getSubcommand(false);
@@ -130,7 +165,9 @@ function createInteractionHandler(characterGroups, options = {}) {
       logError('명령어 처리에 실패했습니다. 권한과 봇 상태를 확인해 주세요.');
       try {
         const content = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
-        if (interaction.deferred || interaction.replied) {
+        if (isNewsButton && interaction.deferred) {
+          await interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        } else if (interaction.deferred || interaction.replied) {
           await interaction.editReply({ content, embeds: [], attachments: [], allowedMentions: { parse: [] } });
         } else {
           await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });

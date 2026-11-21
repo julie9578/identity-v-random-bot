@@ -70,7 +70,9 @@ async function main() {
     const calls = [];
     const route = global ? 'global-route' : 'guild-route';
     await registerCommands({ global, route }, { post: async (path, options) => calls.push({ path, name: options.body.name }) });
-    assert.deepEqual(calls, [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }]);
+    const expected = [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }];
+    if (!global) expected.push({ path: route, name: '소식' });
+    assert.deepEqual(calls, expected);
   }
   validateCharacterGroups(groups);
   for (const bad of [null, {}, { survivor: [], hunter: groups.hunter }, { survivor: [{ name: '', image: '' }], hunter: groups.hunter }]) {
@@ -118,6 +120,43 @@ async function main() {
   await updateHandler(otherGuild);
   assert.equal(otherGuild.calls[1][1].embeds.length, 3);
   assert.equal(updateFetchCount, 1, 'different guilds must share the update cache');
+  const detailedFetches = [];
+  const detailedHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async (_fetch, _now, language) => {
+    detailedFetches.push(language);
+    return [{ date: '2026년 11월 5일', text: `${language} detailed original`, summary: `${language} summary`, media: [], source: `https://x.com/test/status/123` }];
+  }, logError: silent });
+  const detailed = mockInteraction('캐릭터', 'survivor');
+  detailed.commandName = '소식';
+  detailed.guildId = 'test-guild';
+  await detailedHandler(detailed);
+  assert.match(detailed.calls[1][1].embeds[0].data.description, /kr detailed original/);
+  assert.equal(detailed.calls[1][1].components[0].components.length, 3);
+  const button = mockInteraction('캐릭터', 'survivor');
+  button.isChatInputCommand = () => false;
+  button.isButton = () => true;
+  button.customId = 'news:jp';
+  button.guildId = 'test-guild';
+  button.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
+  await detailedHandler(button);
+  assert.match(button.calls[1][1].embeds[0].data.description, /jp detailed original/);
+  assert.deepEqual(detailedFetches, ['kr', 'jp']);
+  const buttonFailure = mockInteraction('캐릭터', 'survivor');
+  buttonFailure.isChatInputCommand = () => false;
+  buttonFailure.isButton = () => true;
+  buttonFailure.customId = 'news:en';
+  buttonFailure.guildId = 'test-guild';
+  buttonFailure.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
+  buttonFailure.followUp = async function followUp(payload) { this.calls.push(['followUp', payload]); };
+  const failHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async () => { throw new Error('offline'); }, logError: silent });
+  await failHandler(buttonFailure);
+  assert.equal(buttonFailure.calls[1][0], 'followUp');
+  assert.match(buttonFailure.calls[1][1].content, /처리하지 못했어요/);
+  assert.equal(buttonFailure.calls.filter((call) => call[0] === 'edit').length, 0);
+  const disallowed = mockInteraction('캐릭터', 'survivor');
+  disallowed.commandName = '소식';
+  disallowed.guildId = 'other-guild';
+  await detailedHandler(disallowed);
+  assert.match(disallowed.calls[0][1].content, /테스트 서버/);
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;
