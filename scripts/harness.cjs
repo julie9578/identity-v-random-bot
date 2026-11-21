@@ -30,12 +30,16 @@ check('package scripts and dependencies', () => {
 
 check('character data shape and uniqueness', () => {
   const data = JSON.parse(fs.readFileSync(path.join(root, 'characters.json'), 'utf8'));
+  const { characterEmojis } = require(path.join(root, 'src', 'interactions.js'));
+  const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
   for (const group of ['survivor', 'hunter']) {
     assert(Array.isArray(data[group]) && data[group].length > 0, `${group} roster must be a non-empty array`);
     const names = new Set();
     for (const character of data[group]) {
       assert(character && typeof character.name === 'string' && character.name.trim(), `${group} entry has an invalid name`);
       assert(typeof character.image === 'string', `${character.name} image must be a string`);
+      const emoji = characterEmojis.get(character.name);
+      assert(typeof emoji === 'string' && [...segmenter.segment(emoji)].length === 1 && /\p{Extended_Pictographic}/u.test(emoji), `${character.name} must have one character emoji`);
       assert(!names.has(character.name), `${group} contains duplicate name: ${character.name}`);
       names.add(character.name);
       if (character.image.trim()) {

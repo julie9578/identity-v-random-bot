@@ -8,6 +8,11 @@ const { inviteUrl } = require('./invite');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 
+const characterEmojis = new Map([
+  ['행운아', '🍀'], ['의사', '🩺'], ['변호사', '⚖️'], ['도둑', '🕵️'], ['정원사', '🌱'], ['마술사', '🎩'], ['모험가', '🗺️'], ['용병', '🛡️'], ['공군', '✈️'], ['샤먼', '🔮'], ['기계공', '⚙️'], ['포워드', '🏈'], ['맹인', '🦯'], ['조향사', '🌸'], ['카우보이', '🤠'], ['무희', '💃'], ['선지자', '🦉'], ['납관사', '⚰️'], ['탐사원', '🧭'], ['주술사', '🪄'], ['야만인', '🐗'], ['곡예사', '🎪'], ['항해사', '⚓'], ['바텐더', '🍸'], ['우편 배달부', '✉️'], ['묘지기', '🪦'], ['죄수', '⚡'], ['곤충학자', '🦋'], ['화가', '🎨'], ['타자', '⌨️'], ['장난감 상인', '🧸'], ['심리학자', '🧠'], ['환자', '🧑‍⚕️'], ['소설가', '📖'], ['여자아이', '👧'], ['우는 광대', '🤡'], ['교수', '🦎'], ['골동품 상인', '🏺'], ['작곡가', '🎼'], ['기자', '📰'], ['항공 전문가', '🛩️'], ['치어리더', '📣'], ['인형사', '🧵'], ['화재조사관', '🔥'], ['파로 부인', '🪶'], ['기사', '⚔️'], ['기상학자', '🌦️'], ['궁수', '🏹'], ['탈출 마스터', '🚪'], ['환등사', '🔦'], ['투우사', '🐂'], ['무언극 아티스트', '🎭'], ['신동', '✨'],
+  ['공장장', '🏭'], ['광대', '🤡'], ['사냥터지기', '🪝'], ['리퍼', '🌫️'], ['거미', '🕷️'], ['붉은 나비', '🦋'], ['노란 옷의 왕', '🐙'], ['우산의 영혼', '☂️'], ['사진사', '📷'], ['광기의 눈', '👁️'], ['꿈의 마녀', '🐍'], ['울보', '😢'], ['재앙의 도마뱀', '🦎'], ['블러디 퀸', '👑'], ['수위 26호', '💣'], ['사도', '🐈'], ['바이올리니스트', '🎻'], ['조각가', '🗿'], ['박사', '🧟'], ['파멸의 바퀴', '🎡'], ['나이아스', '🌊'], ['밀랍인형사', '🕯️'], ['악몽', '🐦'], ['서기관', '📜'], ['은둔자', '⚡'], ['나이트 워치', '❄️'], ['오페라 가수', '🎶'], ['파이라이트', '💎'], ['시공의 그림자', '🌀'], ['절름발이 판', '🪓'], ['훌라발루', '🎪'], ['잡화상', '🛒'], ['당구 선수', '🎱'], ['여왕벌', '🐝'], ['치과의사', '🦷'], ['마음의 짐승', '🐾'],
+]);
+
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
     const characters = groups?.[group];
@@ -173,7 +178,8 @@ function createInteractionHandler(characterGroups, options = {}) {
         if (!character || typeof character.name !== 'string' || !character.name.trim()) throw new Error('캐릭터 데이터가 유효하지 않습니다.');
         title = `🎲 ${factionName} 추천`;
         description = `이번에 선택된 캐릭터는 **${character.name}** 입니다!`;
-        compactText = `🎲 ${factionName} 캐릭터: ${character.name.replace(/\s+/g, ' ').trim()}`;
+        const characterName = character.name.replace(/\s+/g, ' ').trim();
+        compactText = `🎲 ${factionName} 캐릭터: ${characterName} ${characterEmojis.get(characterName) || '🎲'}`;
         footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomCharacterSubcommandName} 명령어를 사용하세요.`;
         const url = validImageUrl(character.image);
         if (url) {
@@ -235,4 +241,4 @@ function createInteractionHandler(characterGroups, options = {}) {
   };
 }
 
-module.exports = { RANDOM_COMPACT_DELAY_MS, createInteractionHandler, validateCharacterGroups };
+module.exports = { RANDOM_COMPACT_DELAY_MS, characterEmojis, createInteractionHandler, validateCharacterGroups };
