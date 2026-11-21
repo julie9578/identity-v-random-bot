@@ -1,6 +1,7 @@
 const X_PROFILE_URL = 'https://x.com/identity5kr';
 const X_STATUS_URL = 'https://x.com/identity5kr/status/';
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
+const X_CACHE_TTL_MS = 60 * 60 * 1000;
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function rewriteNoticeSentence(sentence) {
@@ -97,6 +98,28 @@ async function fetchLatestXPosts(fetcher = fetch, now = new Date()) {
   }));
 }
 
+function createCachedXPostsFetcher(fetchPosts = fetchLatestXPosts, options = {}) {
+  const now = options.now || Date.now;
+  const ttl = options.ttlMs ?? X_CACHE_TTL_MS;
+  let cache = null;
+  let inFlight = null;
+
+  return function getCachedXPosts() {
+    const currentTime = now();
+    if (cache && currentTime >= cache.fetchedAt && currentTime - cache.fetchedAt < ttl) {
+      return Promise.resolve(cache.posts);
+    }
+    if (inFlight) return inFlight;
+
+    // 요청을 합치고 성공한 결과만 저장합니다. 실패 시 다음 호출에서 다시 시도합니다.
+    inFlight = Promise.resolve().then(fetchPosts).then((posts) => {
+      cache = { posts, fetchedAt: now() };
+      return posts;
+    }).finally(() => { inFlight = null; });
+    return inFlight;
+  };
+}
+
 function stripWiki(text) {
   return text
     .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
@@ -146,4 +169,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };
+module.exports = { createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };

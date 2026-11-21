@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
 const { registerCommands } = require('../src/register-commands');
+const { createCachedXPostsFetcher } = require('../src/updates');
 const { cacheName, characterImage } = require('../src/character-images');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -29,6 +30,42 @@ function mockInteraction(subcommand, group, permissions = null) {
 }
 
 async function main() {
+  let time = 100000;
+  let fetchCount = 0;
+  let resolveFetch;
+  const cachedPosts = createCachedXPostsFetcher(() => {
+    fetchCount += 1;
+    return new Promise((resolve) => { resolveFetch = resolve; });
+  }, { now: () => time });
+  const first = cachedPosts();
+  const concurrent = cachedPosts();
+  await Promise.resolve();
+  assert.equal(fetchCount, 1, 'concurrent requests must share one fetch');
+  resolveFetch([{ id: 'first' }]);
+  assert.deepEqual(await first, [{ id: 'first' }]);
+  assert.deepEqual(await concurrent, [{ id: 'first' }]);
+  time += 3599999;
+  assert.deepEqual(await cachedPosts(), [{ id: 'first' }]);
+  assert.equal(fetchCount, 1, 'cached posts must be reused before one hour');
+  time += 1;
+  const refresh = cachedPosts();
+  await Promise.resolve();
+  assert.equal(fetchCount, 2, 'cache must expire exactly after one hour');
+  resolveFetch([{ id: 'second' }]);
+  assert.deepEqual(await refresh, [{ id: 'second' }]);
+
+  let failCount = 0;
+  const retry = createCachedXPostsFetcher(async () => {
+    failCount += 1;
+    if (failCount === 1 || failCount === 3) throw new Error('X unavailable');
+    return [{ id: String(failCount) }];
+  }, { now: () => time });
+  await assert.rejects(retry(), /X unavailable/);
+  assert.deepEqual(await retry(), [{ id: '2' }], 'failed requests must not be cached');
+  time += 3600000;
+  await assert.rejects(retry(), /X unavailable/, 'expired content must not be returned on failure');
+  assert.deepEqual(await retry(), [{ id: '4' }], 'retry after refresh failure must succeed');
+
   for (const global of [true, false]) {
     const calls = [];
     const route = global ? 'global-route' : 'guild-route';
@@ -68,7 +105,8 @@ async function main() {
   const update = mockInteraction('캐릭터', 'survivor');
   update.commandName = '업데이트';
   update.guildId = 'test-guild';
-  const updateHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async () => [{ date: '2026년 11월 5일', summary: 'Added a map summary', media: ['https://pbs.twimg.com/media/test.jpg'], source: 'https://x.com/identity5kr/status/123' }, { date: '2026년 11월 4일', summary: 'Fixed a bug summary', media: [], source: 'https://x.com/identity5kr/status/122' }, { date: '2026년 11월 3일', summary: 'New event summary', media: [], source: 'https://x.com/identity5kr/status/121' }], logError: silent });
+  let updateFetchCount = 0;
+  const updateHandler = createInteractionHandler(groups, { fetchUpdate: async () => { updateFetchCount += 1; return [{ date: '2026년 11월 5일', summary: 'Added a map summary', media: ['https://pbs.twimg.com/media/test.jpg'], source: 'https://x.com/identity5kr/status/123' }, { date: '2026년 11월 4일', summary: 'Fixed a bug summary', media: [], source: 'https://x.com/identity5kr/status/122' }, { date: '2026년 11월 3일', summary: 'New event summary', media: [], source: 'https://x.com/identity5kr/status/121' }]; }, logError: silent });
   await updateHandler(update);
   assert.equal(update.calls[1][1].embeds.length, 3);
   assert.match(update.calls[1][1].embeds[0].data.description, /Added a map summary/);
@@ -79,6 +117,7 @@ async function main() {
   otherGuild.guildId = 'other-guild';
   await updateHandler(otherGuild);
   assert.equal(otherGuild.calls[1][1].embeds.length, 3);
+  assert.equal(updateFetchCount, 1, 'different guilds must share the update cache');
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;

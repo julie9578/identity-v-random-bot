@@ -3,7 +3,7 @@ const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubc
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
-const { fetchLatestXPosts } = require('./updates');
+const { createCachedXPostsFetcher, fetchLatestXPosts } = require('./updates');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -25,7 +25,7 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseImage = options.personaImage || personaImage;
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
-  const fetchUpdate = options.fetchUpdate || fetchLatestXPosts;
+  const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
 
   return async function handleInteraction(interaction) {
     if (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName].includes(interaction.commandName)) return;
