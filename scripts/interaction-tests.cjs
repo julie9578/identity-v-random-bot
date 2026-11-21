@@ -230,6 +230,11 @@ async function main() {
   await emojiHandler(emojiHunter);
   await compactTimers.at(-1).callback();
   assert.equal(emojiHunter.calls.at(-1)[1].content, '🎲 감시자 캐릭터: 사진사 📷');
+  const { characterEmojis } = require('../src/interactions');
+  for (const [name, emoji] of Object.entries({
+    '타자': '🏏', '탈출 마스터': '💨', '환등사': '🎞️', '신동': '🐹',
+    '노란 옷의 왕': '🐙', '수위 26호': '🤖', '나이트 워치': '🌬️', '파이라이트': '⛏️',
+  })) assert.equal(characterEmojis.get(name), emoji, `${name} emoji mismatch`);
   const dedicatedPersona = mockInteraction('인격', 'hunter');
   dedicatedPersona.channel = { type: 0, name: '제5인격-봇' };
   dedicatedPersona.guildId = 'g';
