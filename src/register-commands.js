@@ -1,5 +1,5 @@
 const { REST, Routes } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName } = require('./commands');
 
 function registrationConfig(args, env) {
   if (args.length > 1 || (args.length === 1 && !['--global', '--guild'].includes(args[0]))) {
@@ -20,6 +20,7 @@ function registrationConfig(args, env) {
 async function registerCommands(config, rest) {
   // 동일한 이름의 명령만 갱신하고 다른 애플리케이션 명령은 유지합니다.
   await rest.post(config.route, { body: randomCharacterCommand });
+  if (!config.global) await rest.post(config.route, { body: updateCommand });
 }
 
 if (require.main === module) {
@@ -28,7 +29,7 @@ if (require.main === module) {
     const config = registrationConfig(process.argv.slice(2), process.env);
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
     registerCommands(config, rest)
-      .then(() => console.log(`${config.global ? '전역' : '테스트 서버'}에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName}, /${randomCharacterCommand.name} ${randomPersonaSubcommandName} 명령어를 등록했습니다.`))
+      .then(() => console.log(`${config.global ? '전역' : '테스트 서버'}에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName}, /${randomCharacterCommand.name} ${randomPersonaSubcommandName}${config.global ? '' : `, /${updateCommandName}`} 명령어를 등록했습니다.`))
       .catch((error) => {
         console.error('명령어 등록에 실패했습니다:', error.message);
         process.exitCode = 1;

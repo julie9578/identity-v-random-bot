@@ -1,8 +1,9 @@
 const { EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
+const { fetchLatestUpdate } = require('./updates');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -24,11 +25,37 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseImage = options.personaImage || personaImage;
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
+  const fetchUpdate = options.fetchUpdate || fetchLatestUpdate;
 
   return async function handleInteraction(interaction) {
-    if (!interaction.isChatInputCommand() || interaction.commandName !== randomCharacterCommand.name) return;
+    if (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName].includes(interaction.commandName)) return;
 
     try {
+      if (interaction.commandName === updateCommandName) {
+        if (!options.testGuildId || interaction.guildId !== options.testGuildId) {
+          await interaction.reply({ content: '이 명령어는 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        await interaction.deferReply();
+        const update = await fetchUpdate();
+        const text = `🛠️ 위키 최신 패치 (${update.date})\n${update.bullets.map((item) => `• ${item}`).join('\n') || '표시할 항목이 없습니다.'}\n출처: ${update.source}\n※ 비공식 위키의 영문 발췌이며 실제 게임 업데이트와 차이가 있을 수 있습니다.`;
+        if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
+          await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
+          return;
+        }
+        const embed = new EmbedBuilder()
+          .setColor(0x5865f2)
+          .setTitle('🛠️ 위키 최근 패치 업데이트')
+          .setDescription(`**${update.date}**\n${update.bullets.map((item) => `• ${item}`).join('\n') || '표시할 항목이 없습니다.'}\n\n[위키 원문 보기](${update.source})`)
+          .setFooter({ text: '비공식 위키의 영문 발췌 · 실제 게임 업데이트와 차이가 있을 수 있습니다.' })
+          .setURL(update.source);
+        try {
+          await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
+        } catch {
+          await interaction.editReply({ content: text, embeds: [], allowedMentions: { parse: [] } });
+        }
+        return;
+      }
       const subcommand = interaction.options.getSubcommand(false);
       const group = interaction.options.getString('진영', true);
       if (![randomCharacterSubcommandName, randomPersonaSubcommandName].includes(subcommand) || !['survivor', 'hunter'].includes(group)) {

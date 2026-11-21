@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js');
 
 const randomCharacterSubcommandName = '캐릭터';
 const randomPersonaSubcommandName = '인격';
+const updateCommandName = '업데이트';
 
 function addFactionOption(option, description) {
   return option
@@ -31,4 +32,9 @@ const randomCharacterCommand = new SlashCommandBuilder()
   )
   .toJSON();
 
-module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName };
+const updateCommand = new SlashCommandBuilder()
+  .setName(updateCommandName)
+  .setDescription('제5인격 위키에 게시된 최근 패치 내용을 확인합니다')
+  .toJSON();
+
+module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName };

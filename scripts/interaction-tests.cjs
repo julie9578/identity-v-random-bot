@@ -58,6 +58,18 @@ async function main() {
   const broken = mockInteraction('인격', 'hunter');
   await noImage(broken);
   assert.equal(broken.calls[1][1].files, undefined);
+  const update = mockInteraction('캐릭터', 'survivor');
+  update.commandName = '업데이트';
+  update.guildId = 'test-guild';
+  const updateHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async () => ({ date: 'November 5th, 2026 Hotfix', bullets: ['Added a map'], source: 'https://id5.fandom.com/wiki/Patch_Notes/2026' }), logError: silent });
+  await updateHandler(update);
+  assert.match(update.calls[1][1].embeds[0].data.title, /업데이트/);
+  assert.match(update.calls[1][1].embeds[0].data.description, /Added a map/);
+  const otherGuild = mockInteraction('캐릭터', 'survivor');
+  otherGuild.commandName = '업데이트';
+  otherGuild.guildId = 'other-guild';
+  await updateHandler(otherGuild);
+  assert.match(otherGuild.calls[0][1].content, /테스트 서버/);
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;

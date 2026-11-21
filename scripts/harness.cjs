@@ -71,6 +71,8 @@ check('Discord slash command definition', () => {
     assert(faction.type === 3 && faction.name === '진영' && faction.required, `${name} required faction option missing`);
     assert(JSON.stringify(faction.choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), `${name} faction choices mismatch`);
   }
+  const { updateCommand, updateCommandName } = require(path.join(root, 'src', 'commands.js'));
+  assert(updateCommand.name === updateCommandName && updateCommand.description, 'update command missing');
 });
 
 check('persona data and random combinations', () => {
@@ -168,7 +170,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/updates.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -177,6 +179,13 @@ check('JavaScript syntax', () => {
 check('interaction handling and error recovery', () => {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'interaction-tests.cjs')], { encoding: 'utf8' });
   assert(result.status === 0, result.stderr || result.stdout || 'interaction tests failed');
+});
+
+check('update parsing', () => {
+  const { latestPatchFromWikitext } = require(path.join(root, 'src', 'updates.js'));
+  const update = latestPatchFromWikitext('==November==\n|-\n|\n!<center>November 5th, 2026 Hotfix</center>\n|-\n|\n;New Map\n*Added [Phosphorescence Disease].\n*Fixed a bug.', new Date('2026-11-21T00:00:00Z'));
+  assert(update?.date === 'November 5th, 2026 Hotfix', 'latest update date parsing failed');
+  assert(update.bullets.length === 2 && update.bullets[0].includes('Phosphorescence'), 'latest update bullets parsing failed');
 });
 
 check('global command registration and invite URL', () => {
