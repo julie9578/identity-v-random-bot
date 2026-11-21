@@ -32,10 +32,6 @@ function createInteractionHandler(characterGroups, options = {}) {
 
     try {
       if (interaction.commandName === updateCommandName) {
-        if (!options.testGuildId || interaction.guildId !== options.testGuildId) {
-          await interaction.reply({ content: '이 명령어는 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
-          return;
-        }
         await interaction.deferReply();
         const updates = await fetchUpdate();
         const text = `📢 제5인격 최신 소식\n${updates.map((update) => `${update.date}\n${update.summary}\n${update.media.length && !update.video ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
+const { registerCommands } = require('../src/register-commands');
 const { cacheName, characterImage } = require('../src/character-images');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -28,6 +29,12 @@ function mockInteraction(subcommand, group, permissions = null) {
 }
 
 async function main() {
+  for (const global of [true, false]) {
+    const calls = [];
+    const route = global ? 'global-route' : 'guild-route';
+    await registerCommands({ global, route }, { post: async (path, options) => calls.push({ path, name: options.body.name }) });
+    assert.deepEqual(calls, [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }]);
+  }
   validateCharacterGroups(groups);
   for (const bad of [null, {}, { survivor: [], hunter: groups.hunter }, { survivor: [{ name: '', image: '' }], hunter: groups.hunter }]) {
     assert.throws(() => validateCharacterGroups(bad));
@@ -71,7 +78,7 @@ async function main() {
   otherGuild.commandName = '업데이트';
   otherGuild.guildId = 'other-guild';
   await updateHandler(otherGuild);
-  assert.match(otherGuild.calls[0][1].content, /테스트 서버/);
+  assert.equal(otherGuild.calls[1][1].embeds.length, 3);
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;
