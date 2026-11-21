@@ -22,8 +22,11 @@ function rewriteNoticeSentence(sentence) {
     .trim();
 }
 
-function summarizePost(text) {
-  const maxLines = /점검|업데이트|패치|서버\s*(?:정비|보수)/.test(text) ? 2 : 3;
+function isMaintenancePost(text) {
+  return /점검|업데이트|패치|서버\s*(?:정비|보수)|メンテナンス|定期点検|アップデート|修正パッチ|\bmaintenance\b|\bserver\s*(?:downtime|repair)\b|\bpatch\s*notes?\b|\bupdate\s*(?:notes?|maintenance)\b/i.test(text);
+}
+
+function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3) {
   const sentences = text.replace(/\s+/g, ' ').trim()
     .split(/(?<=[.!?。！？~])\s+/)
     .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
@@ -59,6 +62,35 @@ function summarizePost(text) {
     addLine(line);
   }
   return lines.slice(0, maxLines).join('\n');
+}
+
+function translateNotice(text, language) {
+  if (language === 'kr') return { text, partial: false };
+  const rules = language === 'en' ? [
+    [/\bDear Visitors[,!]?\s*/gi, '방문객 여러분, '],
+    [/\bmaintenance\b/gi, '점검'], [/\bpatch notes?\b/gi, '패치 안내'],
+    [/\bevent\b/gi, '이벤트'], [/\bcrossover\b/gi, '컬래버레이션'],
+    [/\bcostumes?\b/gi, '스킨'], [/\brewards?\b/gi, '보상'],
+    [/\bin[- ]game\b/gi, '게임 내'], [/\bavailable\b/gi, '이용 가능'],
+    [/\bfree(?:ly)?\b/gi, '무료'], [/\bcoming soon\b/gi, '곧 출시'],
+    [/\bNov(?:ember)?\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi, '11월 $1일'],
+  ] : [
+    [/メンテナンス/g, '점검'], [/アップデート/g, '업데이트'],
+    [/イベント/g, '이벤트'], [/コラボ/g, '컬래버레이션'],
+    [/衣装/g, '스킨'], [/報酬/g, '보상'], [/ゲーム内/g, '게임 내'],
+    [/無料で/g, '무료로 '], [/登場/g, '등장'], [/開催/g, '개최'],
+    [/ログイン/g, '로그인'], [/入手/g, '획득'],
+    [/(\d{1,2})月(\d{1,2})日/g, '$1월 $2일'],
+  ];
+  let translated = text;
+  for (const [pattern, replacement] of rules) translated = translated.replace(pattern, replacement);
+  return { text: translated, partial: true };
+}
+
+function formatNotice(text, language) {
+  const lines = isMaintenancePost(text) ? 2 : 3;
+  const translated = translateNotice(text, language);
+  return { summary: summarizePost(translated.text, lines), partial: translated.partial };
 }
 
 function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr) {
@@ -170,4 +202,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { X_PROFILES, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost };
+module.exports = { X_PROFILES, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, formatNotice, isMaintenancePost, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost, translateNotice };

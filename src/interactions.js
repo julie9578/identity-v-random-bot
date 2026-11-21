@@ -1,9 +1,9 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, newsCommandName } = require('./commands');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, channelCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
-const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts } = require('./updates');
+const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
 
 function validateCharacterGroups(groups) {
   for (const group of ['survivor', 'hunter']) {
@@ -26,7 +26,8 @@ function createInteractionHandler(characterGroups, options = {}) {
   const chooseCharacterImage = options.characterImage || characterImage;
   const logError = options.logError || ((message) => console.error(message));
   const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
-  const testGuildId = options.testGuildId;
+  const channelName = '제5인격-봇';
+  const pendingChannelCreates = new Set();
 
   const buttons = (selected) => [new ActionRowBuilder().addComponents(
     ...Object.entries(X_PROFILES).map(([code, profile]) => new ButtonBuilder()
@@ -36,12 +37,12 @@ function createInteractionHandler(characterGroups, options = {}) {
       .setDisabled(code === selected)),
   )];
 
-  async function showNews(interaction, language, detailed) {
+  async function showNews(interaction, language) {
     const updates = await fetchUpdate(language);
     const profile = X_PROFILES[language];
-    const excerpt = (update) => detailed ? update.text.slice(0, 1200) : update.summary;
-    const text = `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
-    const components = detailed ? buttons(language) : [];
+    const excerpt = (update) => language === 'kr' ? update.summary : formatNotice(update.text || update.summary, language).summary;
+    const text = `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${language === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
+    const components = buttons(language);
     if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
       await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
       return;
@@ -57,7 +58,7 @@ function createInteractionHandler(characterGroups, options = {}) {
       return embed;
     });
     try {
-      await interaction.editReply({ content: `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${detailed ? ' · 원문 언어로 표시' : ''}`, embeds, components, allowedMentions: { parse: [] } });
+      await interaction.editReply({ content: `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${language === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}`, embeds, components, allowedMentions: { parse: [] } });
     } catch {
       await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
     }
@@ -65,30 +66,59 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   return async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && /^news:(kr|jp|en)$/.test(interaction.customId);
-    if (!isNewsButton && (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName, newsCommandName].includes(interaction.commandName))) return;
+    if (!isNewsButton && (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
 
     try {
       if (isNewsButton) {
-        if (!testGuildId || interaction.guildId !== testGuildId) {
-          await interaction.reply({ content: '이 기능은 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
-          return;
-        }
         await interaction.deferUpdate();
-        await showNews(interaction, interaction.customId.slice(5), true);
+        await showNews(interaction, interaction.customId.slice(5));
         return;
       }
-      if (interaction.commandName === newsCommandName) {
-        if (!testGuildId || interaction.guildId !== testGuildId) {
-          await interaction.reply({ content: '이 기능은 현재 테스트 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
+      if (interaction.commandName === channelCommandName) {
+        if (!interaction.inGuild() || !interaction.guild) {
+          await interaction.reply({ content: '이 명령어는 서버에서만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
           return;
         }
-        await interaction.deferReply();
-        await showNews(interaction, 'kr', true);
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+          await interaction.reply({ content: '채널을 만들려면 채널 관리 권한이 필요해요.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        if (pendingChannelCreates.has(interaction.guildId)) {
+          await interaction.reply({ content: '이미 채널을 확인하고 있어요. 잠시 후 다시 시도해 주세요.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        pendingChannelCreates.add(interaction.guildId);
+        try {
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+          const channels = await interaction.guild.channels.fetch();
+          const existing = channels.find((channel) => channel && channel.type === ChannelType.GuildText && channel.name === channelName);
+          if (existing) {
+            await interaction.editReply({ content: `이미 전용 채널이 있어요: <#${existing.id}>` });
+            return;
+          }
+          const me = await interaction.guild.members.fetchMe();
+          if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
+            await interaction.editReply({ content: '봇에 **채널 관리** 권한이 필요해요. 서버 관리자가 봇 역할에 권한을 추가한 뒤 다시 시도해 주세요.' });
+            return;
+          }
+          const channel = await interaction.guild.channels.create({
+            name: channelName,
+            type: ChannelType.GuildText,
+            topic: '제5인격 봇 소식 및 명령어 채널 · /업데이트로 나라별 소식 확인',
+            reason: '서버 관리자가 제5인격 봇 전용 채널 생성 요청',
+          });
+          await interaction.editReply({ content: `전용 채널을 만들었어요: <#${channel.id}>\n채널에서 /업데이트를 사용해 보세요.` });
+        } catch {
+          if (!interaction.deferred && !interaction.replied) throw new Error('채널 생성 응답을 시작하지 못했습니다.');
+          await interaction.editReply({ content: '채널을 만들지 못했어요. 봇의 채널 관리 권한과 서버 채널 개수를 확인한 뒤 다시 시도해 주세요.' });
+        } finally {
+          pendingChannelCreates.delete(interaction.guildId);
+        }
         return;
       }
       if (interaction.commandName === updateCommandName) {
         await interaction.deferReply();
-        await showNews(interaction, 'kr', false);
+        await showNews(interaction, 'kr');
         return;
       }
       const subcommand = interaction.options.getSubcommand(false);

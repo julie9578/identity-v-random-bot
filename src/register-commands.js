@@ -1,5 +1,5 @@
 const { REST, Routes } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, newsCommand } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand } = require('./commands');
 
 function registrationConfig(args, env) {
   if (args.length > 1 || (args.length === 1 && !['--global', '--guild'].includes(args[0]))) {
@@ -21,7 +21,7 @@ async function registerCommands(config, rest) {
   // 동일한 이름의 명령만 갱신하고 다른 애플리케이션 명령은 유지합니다.
   await rest.post(config.route, { body: randomCharacterCommand });
   await rest.post(config.route, { body: updateCommand });
-  if (!config.global) await rest.post(config.route, { body: newsCommand });
+  await rest.post(config.route, { body: channelCommand });
 }
 
 if (require.main === module) {

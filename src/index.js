@@ -21,7 +21,7 @@ client.once(Events.ClientReady, (readyClient) => {
   console.log(`${readyClient.user.tag} 봇이 준비되었습니다.`);
 });
 
-client.on(Events.InteractionCreate, createInteractionHandler(characterGroups, { testGuildId: process.env.GUILD_ID }));
+client.on(Events.InteractionCreate, createInteractionHandler(characterGroups));
 client.on(Events.Error, () => console.error('Discord 연결 오류가 발생했습니다. 연결 상태를 확인해 주세요.'));
 
 if (!process.env.DISCORD_TOKEN) {

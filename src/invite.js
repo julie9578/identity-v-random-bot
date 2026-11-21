@@ -12,6 +12,7 @@ function inviteUrl(clientId) {
     PermissionFlagsBits.SendMessages,
     PermissionFlagsBits.EmbedLinks,
     PermissionFlagsBits.AttachFiles,
+    PermissionFlagsBits.ManageChannels,
   ]).bitfield.toString());
   return url.toString();
 }

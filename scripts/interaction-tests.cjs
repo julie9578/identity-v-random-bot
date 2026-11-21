@@ -70,8 +70,7 @@ async function main() {
     const calls = [];
     const route = global ? 'global-route' : 'guild-route';
     await registerCommands({ global, route }, { post: async (path, options) => calls.push({ path, name: options.body.name }) });
-    const expected = [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }];
-    if (!global) expected.push({ path: route, name: '소식' });
+    const expected = [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }, { path: route, name: '채널생성' }];
     assert.deepEqual(calls, expected);
   }
   validateCharacterGroups(groups);
@@ -120,16 +119,16 @@ async function main() {
   await updateHandler(otherGuild);
   assert.equal(otherGuild.calls[1][1].embeds.length, 3);
   assert.equal(updateFetchCount, 1, 'different guilds must share the update cache');
+  assert.equal(update.calls[1][1].components[0].components.length, 3);
   const detailedFetches = [];
   const detailedHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async (_fetch, _now, language) => {
     detailedFetches.push(language);
     return [{ date: '2026년 11월 5일', text: `${language} detailed original`, summary: `${language} summary`, media: [], source: `https://x.com/test/status/123` }];
   }, logError: silent });
   const detailed = mockInteraction('캐릭터', 'survivor');
-  detailed.commandName = '소식';
-  detailed.guildId = 'test-guild';
+  detailed.commandName = '업데이트';
   await detailedHandler(detailed);
-  assert.match(detailed.calls[1][1].embeds[0].data.description, /kr detailed original/);
+  assert.match(detailed.calls[1][1].embeds[0].data.description, /kr summary/);
   assert.equal(detailed.calls[1][1].components[0].components.length, 3);
   const button = mockInteraction('캐릭터', 'survivor');
   button.isChatInputCommand = () => false;
@@ -140,6 +139,13 @@ async function main() {
   await detailedHandler(button);
   assert.match(button.calls[1][1].embeds[0].data.description, /jp detailed original/);
   assert.deepEqual(detailedFetches, ['kr', 'jp']);
+  const english = mockInteraction('캐릭터', 'survivor');
+  english.isChatInputCommand = () => false;
+  english.isButton = () => true;
+  english.customId = 'news:en';
+  english.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
+  await detailedHandler(english);
+  assert.match(english.calls[1][1].embeds[0].data.description, /en detailed original/);
   const buttonFailure = mockInteraction('캐릭터', 'survivor');
   buttonFailure.isChatInputCommand = () => false;
   buttonFailure.isButton = () => true;
@@ -152,11 +158,36 @@ async function main() {
   assert.equal(buttonFailure.calls[1][0], 'followUp');
   assert.match(buttonFailure.calls[1][1].content, /처리하지 못했어요/);
   assert.equal(buttonFailure.calls.filter((call) => call[0] === 'edit').length, 0);
-  const disallowed = mockInteraction('캐릭터', 'survivor');
-  disallowed.commandName = '소식';
-  disallowed.guildId = 'other-guild';
-  await detailedHandler(disallowed);
-  assert.match(disallowed.calls[0][1].content, /테스트 서버/);
+  const makeChannelInteraction = ({ userCanManage = true, botCanManage = true, existing = null } = {}) => {
+    const interaction = mockInteraction('캐릭터', 'survivor');
+    interaction.commandName = '채널생성';
+    interaction.guildId = 'guild-1';
+    interaction.inGuild = () => true;
+    interaction.memberPermissions = new PermissionsBitField(userCanManage ? [PermissionFlagsBits.ManageChannels] : []);
+    interaction.guild = {
+      channels: {
+        fetch: async () => ({ find: (predicate) => [existing].find(predicate) }),
+        create: async (options) => { interaction.calls.push(['create', options]); return { id: '123' }; },
+      },
+      members: { fetchMe: async () => ({ permissions: new PermissionsBitField(botCanManage ? [PermissionFlagsBits.ManageChannels] : []) }) },
+    };
+    return interaction;
+  };
+  const deniedUser = makeChannelInteraction({ userCanManage: false });
+  await handler(deniedUser);
+  assert.match(deniedUser.calls[0][1].content, /채널 관리/);
+  const deniedBot = makeChannelInteraction({ botCanManage: false });
+  await handler(deniedBot);
+  assert.match(deniedBot.calls[1][1].content, /봇에.*채널 관리/);
+  const exists = makeChannelInteraction({ existing: { id: '456', type: 0, name: '제5인격-봇' } });
+  await handler(exists);
+  assert.match(exists.calls[1][1].content, /456/);
+  assert.equal(exists.calls.some((call) => call[0] === 'create'), false);
+  const create = makeChannelInteraction();
+  await handler(create);
+  assert.equal(create.calls[1][0], 'create');
+  assert.equal(create.calls[1][1].name, '제5인격-봇');
+  assert.match(create.calls[2][1].content, /123/);
   const cacheDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'character-images-'));
   try {
     const url = groups.survivor[0].image;

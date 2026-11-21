@@ -1,9 +1,9 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 
 const randomCharacterSubcommandName = '캐릭터';
 const randomPersonaSubcommandName = '인격';
 const updateCommandName = '업데이트';
-const newsCommandName = '소식';
+const channelCommandName = '채널생성';
 
 function addFactionOption(option, description) {
   return option
@@ -35,12 +35,15 @@ const randomCharacterCommand = new SlashCommandBuilder()
 
 const updateCommand = new SlashCommandBuilder()
   .setName(updateCommandName)
-  .setDescription('제5인격 공식 한국 X의 최신 소식을 확인합니다')
+  .setDescription('제5인격 공식 한국·일본·영어권 X 소식을 확인합니다')
   .toJSON();
 
-const newsCommand = new SlashCommandBuilder()
-  .setName(newsCommandName)
-  .setDescription('공식 한국·일본·영어권 소식을 버튼으로 전환해 확인합니다')
+const channelCommand = new SlashCommandBuilder()
+  .setName(channelCommandName)
+  .setDescription('제5인격 봇 전용 텍스트 채널을 만듭니다')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+  .setContexts(InteractionContextType.Guild)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
   .toJSON();
 
-module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, newsCommand, newsCommandName };
+module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };

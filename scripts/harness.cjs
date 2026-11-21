@@ -71,10 +71,9 @@ check('Discord slash command definition', () => {
     assert(faction.type === 3 && faction.name === '진영' && faction.required, `${name} required faction option missing`);
     assert(JSON.stringify(faction.choices.map((choice) => choice.value)) === JSON.stringify(['survivor', 'hunter']), `${name} faction choices mismatch`);
   }
-  const { updateCommand, updateCommandName } = require(path.join(root, 'src', 'commands.js'));
+  const { updateCommand, updateCommandName, channelCommand, channelCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(updateCommand.name === updateCommandName && updateCommand.description, 'update command missing');
-  const { newsCommand } = require(path.join(root, 'src', 'commands.js'));
-  assert(newsCommand.name === '소식', 'detailed news command missing');
+  assert(channelCommand.name === channelCommandName, 'channel creation command missing');
 });
 
 check('persona data and random combinations', () => {
@@ -184,7 +183,7 @@ check('interaction handling and error recovery', () => {
 });
 
 check('update parsing', () => {
-  const { latestPatchFromWikitext, parseXProfileHtml, summarizePost } = require(path.join(root, 'src', 'updates.js'));
+  const { formatNotice, latestPatchFromWikitext, parseXProfileHtml, summarizePost } = require(path.join(root, 'src', 'updates.js'));
   const update = latestPatchFromWikitext('==November==\n|-\n|\n!<center>November 5th, 2026 Hotfix</center>\n|-\n|\n;New Map\n*Added [Phosphorescence Disease].\n*Fixed a bug.', new Date('2026-11-21T00:00:00Z'));
   assert(update?.date === 'November 5th, 2026 Hotfix', 'latest update date parsing failed');
   assert(update.bullets.length === 2 && update.bullets[0].includes('Phosphorescence'), 'latest update bullets parsing failed');
@@ -194,6 +193,14 @@ check('update parsing', () => {
   assert(summarizePost('점검 첫 번째 안내입니다. 두 번째 일정입니다. 세 번째 세부사항입니다.') === '점검 첫 번째 안내입니다.\n두 번째 일정입니다.', 'maintenance posts should have at most two lines');
   assert(summarizePost('업데이트 첫 번째 안내입니다. 두 번째 일정입니다. 세 번째 내용입니다.') === '업데이트 첫 번째 안내입니다.\n두 번째 일정입니다.', 'update posts should have at most two lines');
   assert(summarizePost('이벤트 첫 번째 안내입니다. 두 번째 일정입니다. 세 번째 보상입니다. 네 번째 안내입니다.') === '이벤트 첫 번째 안내입니다.\n두 번째 일정입니다.\n세 번째 보상입니다.', 'event posts should have at most three lines');
+  const japaneseMaintenance = formatNotice('メンテナンスのお知らせ。 開始時間です。 詳細です。', 'jp');
+  assert(japaneseMaintenance.partial && japaneseMaintenance.summary.split('\n').length === 2 && japaneseMaintenance.summary.includes('점검'), 'Japanese maintenance must use two lines and partial translation');
+  const japaneseEvent = formatNotice('イベント開催。 衣装登場。 報酬入手。 詳細です。', 'jp');
+  assert(japaneseEvent.summary.split('\n').length === 3 && japaneseEvent.summary.includes('이벤트'), 'Japanese event must use three lines');
+  const englishMaintenance = formatNotice('Server maintenance starts. The event is delayed. More details. Last line.', 'en');
+  assert(englishMaintenance.summary.split('\n').length === 2 && englishMaintenance.summary.includes('점검'), 'English maintenance must use two lines');
+  const englishEvent = formatNotice('Event starts. Free costume. Reward available. More details.', 'en');
+  assert(englishEvent.summary.split('\n').length === 3 && englishEvent.summary.includes('이벤트'), 'English event must use three lines');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
   assert(summarizePost('방문객님 안녕하신가~\n11월 19일 09시부터 업데이트가 시작된다네~') === '11월 19일 09시부터 업데이트가 시작됩니다.', 'maintenance greeting and ending should be rewritten');
@@ -213,7 +220,7 @@ check('global command registration and invite URL', () => {
   assert(registrationConfig(['--guild'], { DISCORD_TOKEN: 'token', CLIENT_ID: '12345678901234567', GUILD_ID: '98765432109876543' }).global === false, 'guild registration mode missing');
   const invite = new URL(inviteUrl('12345678901234567'));
   assert(invite.searchParams.get('scope') === 'bot applications.commands', 'invite scopes missing');
-  assert(invite.searchParams.get('permissions') === '52224', 'invite permissions mismatch');
+  assert(invite.searchParams.get('permissions') === '52240', 'invite permissions mismatch');
 });
 
 check('local secrets are not tracked', () => {
