@@ -25,7 +25,7 @@ function createChannelCleanup({ schedule = setTimeout, logError = () => console.
   }
 
   function beginInteraction(interaction) {
-    if (!interaction.guildId || !isDedicatedChannel(interaction.channel) || !interaction.isChatInputCommand() || interaction.commandName !== '업데이트') return null;
+    if (!interaction.guildId || !isDedicatedChannel(interaction.channel) || !interaction.isChatInputCommand?.() || interaction.commandName !== '업데이트') return null;
     const key = interaction.channelId;
     const current = latestInteractions.get(key);
     if (!current || BigInt(interaction.id) > BigInt(current)) latestInteractions.set(key, interaction.id);

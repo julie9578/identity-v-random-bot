@@ -75,7 +75,7 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   return async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && /^news:(kr|jp|en)$/.test(interaction.customId);
-    if (!isNewsButton && (!interaction.isChatInputCommand() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
+    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
 
     try {
       if (isNewsButton) {

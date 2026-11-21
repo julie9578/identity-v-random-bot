@@ -47,6 +47,10 @@ async function main() {
   const excluded = makeInteraction('1003', response);
   excluded.commandName = '랜덤';
   assert.equal(cleanup.beginInteraction(excluded), null);
+  const button = { guildId: 'g', channel, channelId: 'c', id: '1004', isButton: () => true };
+  assert.equal(cleanup.beginInteraction(button), null, 'buttons without isChatInputCommand must not throw');
+  const autocomplete = { ...button, isChatInputCommand: () => false };
+  assert.equal(cleanup.beginInteraction(autocomplete), null, 'non-command interactions must be ignored');
   assert.deepEqual(removed, ['100', '104']);
   console.log('PASS dedicated channel cleanup tests');
 }

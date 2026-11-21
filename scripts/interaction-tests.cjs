@@ -283,6 +283,7 @@ async function main() {
   ignored.commandName = '다른명령';
   await handler(ignored);
   assert.equal(ignored.calls.length, 0);
+  await handler({ isButton: () => true, customId: 'other:button' });
   console.log('PASS interaction handling and fallback tests');
 }
 
