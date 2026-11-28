@@ -300,6 +300,9 @@ check('update parsing', () => {
   assert(formatNotice('キーガンさん、ウェンディさん、キーガン・ニコラス・キーオ', 'jp').summary === '코건 씨, 웬디 씨, 코건 니콜라스 키오', 'Clerk Keegan(코건) and Meteorologist Wendy(웬디) must use the Korean names');
   assert(formatNotice('機械技師＆「心の獣」のSSR衣装、ロイ・カフィさん', 'jp').summary.includes('Herztier') && formatNotice('出版編集者ロイ・カフィさん', 'jp').summary.includes('Roy Kafe'), 'names without Korean spelling must keep the official English spelling');
   assert(formatNotice("Wendy's A Costume and Wendy's First Kitchen", 'en').summary.startsWith('웬디의 A 스킨'), 'Wendy possessive before a costume is the character, not the restaurant');
+  // 이슈 #26: 스토리 PV 공지 형식(S45・정수 2의, 満たす, ドラマティックに, 望むがままに, 含む)
+  assert(formatNotice('S45・真髄2のストーリーPVを公開！\n\n人間の欲望を満たすこの容器は\nどんな物語もドラマティックに演出する。', 'jp').summary === 'S45·정수 2의 스토리 PV를 공개!\n인간의 욕망을 채우는 이 그릇은 어떤 이야기도 드라마틱하게 연출합니다.', 'Japanese story PV notice must translate dots, particles after digits and common verbs');
+  assert(formatNotice('すべては、望むがままに！\nオペラ歌手のSSR衣装を含む新真髄', 'jp').summary === '모든 것은, 바라는 대로!\n오페라 가수의 SSR 스킨을 포함한 신규 정수', 'Japanese 望むがままに and 含む must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
