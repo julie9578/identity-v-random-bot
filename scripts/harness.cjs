@@ -213,14 +213,14 @@ check('update parsing', () => {
   const japaneseWrapped = formatNotice('演繹の星に見事輝いた\nエルナンドさんのSSR衣装を公開！\n\n勇士としての装いに\nムレータがかっこいい…！\n\n12月3日が待ちきれないの！', 'jp');
   assert(japaneseWrapped.summary === '추리의 별에 훌륭하게 빛난 エルナンド 씨의 SSR 스킨을 공개!\n용사로서의 차림에 ムレータ가 멋있어…！\n12월 3일이 기다릴 수 없어!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
   const japaneseParagraphs = formatNotice('11月27日は狂眼\nバルクの記念日\n\n舞台、人間、物語\nすべては基盤の上で踊らされている。', 'jp');
-  assert(japaneseParagraphs.summary === '11월 27일은 광기의 눈 バルク의 기념일\n무대, 인간, 이야기 모든 것은 기반의 上で踊らされている。', 'Japanese blank lines must separate sentences');
+  assert(japaneseParagraphs.summary === '11월 27일은 광기의 눈 バルク의 기념일\n무대, 인간, 이야기 모든 것은 기반의 위에서 농락당하고 있어.', 'Japanese blank lines must separate sentences');
   assert(formatNotice('イベント開催。衣装登場。報酬入手。詳細です。', 'jp').summary === '이벤트 개최.\n스킨 등장.\n보상 획득.', 'Japanese sentences without spaces must split after translated punctuation');
   assert(formatNotice('庭師のアイドルシリーズ衣装を入手できる！', 'jp').summary === '정원사의 아이돌 시리즈 스킨을 획득할 수 있습니다!', 'Japanese character names, verb endings and particles must be translated');
-  assert(formatNotice('エマがログインした。', 'jp').summary === 'エマ가 로그인했습니다.', 'particles after katakana names must be translated');
+  assert(formatNotice('エマがログインした。', 'jp').summary === '엠마가 로그인했습니다.', 'particles after katakana names must be translated');
   const { X_PROFILES, profileTranslation } = require(path.join(root, 'src', 'updates.js'));
   assert(X_PROFILES.emma?.handle === 'EmmaIdentityVJP' && X_PROFILES.emma.profileUrl === 'https://x.com/EmmaIdentityVJP' && profileTranslation('emma') === 'jp', 'Emma account must use the Japanese translation rules');
   assert(Object.keys(X_PROFILES).join(',') === 'kr,jp,en,emma', 'update buttons must keep their order');
-  assert(formatNotice('コラボポテトセットを購入すると\nゲーム内「落書き」の\nシリアルコードが貰えるの♪', 'jp').summary === '컬래버레이션 감자튀김 세트를 구매하면 게임 내 「낙서」의 시리얼 코드가 받을 수 있어♪', 'Emma goods posts must translate goods terms');
+  assert(formatNotice('コラボポテトセットを購入すると\nゲーム内「落書き」の\nシリアルコードが貰えるの♪', 'jp').summary === '컬래버레이션 감자튀김 세트를 구매하면 게임 내 「낙서」의 시리얼 코드를 받을 수 있어♪', 'Emma goods posts must translate goods terms');
   assert(formatNotice('本日より通販が開始なの✨\n\n抽選で３名様に関連グッズを🎁', 'jp').summary === '오늘부터 온라인 판매가 시작✨\n추첨으로 3명에 관련 굿즈를 🎁', 'full-width numbers and Emma sentence endings must be handled');
   const englishGreeting = formatNotice('Dear Visitors,\nMatador\'s Costume is here!~ Don\'t miss its arrival on December 3! Log in for events.', 'en');
   assert(englishGreeting.summary === '투우사의 스킨 등장!~\n12월 3일 출시를 놓치지 마세요!\n로그인 for 이벤트.', 'English greeting must be removed and names, phrases and months translated');
@@ -232,6 +232,15 @@ check('update parsing', () => {
   assert(formatNotice('Samsung 9 PMS is not a time.', 'en').summary === 'Samsung 9 PMS is not a time.', 'PM inside another word must not be treated as a time');
   assert(formatNotice('不具合の修正を実施しました。ご迷惑をおかけし申し訳ございません。', 'jp').summary === '오류의 수정을 실시했습니다.\n불편을 드려 죄송합니다.', 'Japanese bug-fix and apology phrases must be translated');
   assert(formatNotice('新シーズンのランク戦に参加した方が応募対象です。最新版をダウンロードしてください。', 'jp').summary.split('\n')[0] === '신규 시즌의 랭크전에 참가한 분이 응모 대상입니다.', 'Japanese season, rank and participation terms must be translated');
+  // 공식 계정 실제 게시글 형식을 바탕으로 한 사례
+  assert(formatNotice('遡及シリーズ新衣装の\n衣装プレビューを公開！\n\n衣装もまさに…文学・読書の秋！', 'jp').summary === '遡及 시리즈 신규 스킨 프리뷰를 공개!\n스킨도 바로…\n문학·독서의 가을!', 'Japanese preview post must not repeat the costume word and must join middle dots');
+  assert(formatNotice('子どもの成長はとてもはやいけど\nいつまで経っても\n頑張り屋さんで大事な娘', 'jp').summary === '아이의 성장은 아주 빠르지만 언제까지나 노력가이고 소중한 딸', 'Japanese adjective+けど must not leave a stray particle');
+  assert(formatNotice('「ストーリーリングセット」が登場\n実店舗でも展示・販売中！', 'jp').summary === '「스토리 링 세트」가 등장 오프라인 매장에서도 전시·판매 중!', 'Japanese goods post must translate quotes particles, でも and 中');
+  assert(formatNotice('本ポストを引用RPして\n寝かしつけ方法をコメントした方から\n抽選で３名様に関連グッズを', 'jp').summary === '이 게시물을 인용 리포스트하고 재우는 방법을 댓글을 단 분 중에서 추첨으로 3명에 관련 굿즈를', 'Japanese giveaway wording must read naturally');
+  const englishChapter = formatNotice('Dear Visitors,\nHeaven or hell...Shall we begin the next chapter?\nOn Dec 10, S45 Essence 2 is waiting for you to discover! New Survivor Chief Editor’s S costume, Opera Singer and Fire Investigator’s A costume are coming soon.', 'en');
+  assert(englishChapter.summary === '천국이냐 지옥이냐...다음 장을 시작해 볼까요?\n12월 10일에 S45 정수 2 여러분을 기다리고 있어요!\n신규 생존자 출판 편집자의 S 스킨, 오페라 가수 and 화재조사관의 A 스킨 곧 출시됩니다.', 'English chapter post must handle on-dates, curly possessives and coming soon');
+  assert(formatNotice("Here's a preview of The Mind's Eye's new ONCE Series Costume!\nDon't forget to log in to the game and get on December 3!", 'en').summary === '미리 보기: 맹인의 신규 ONCE 시리즈 스킨!\n잊지 말고 게임에 로그인해서 받아 가세요 12월 3일에!', 'English preview post must translate preview and login reminder');
+  assert(formatNotice("We've prepared two special Thanksgiving community events!", 'en').summary === '준비했어요: 두 특별 추수감사절 커뮤니티 이벤트!', 'English numbers before translated nouns must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
