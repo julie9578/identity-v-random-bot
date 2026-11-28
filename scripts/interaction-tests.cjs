@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
+const { MessageFlags, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { RANDOM_COMPACT_DELAY_MS, createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
 const { registerCommands } = require('../src/register-commands');
 const { createCachedXPostsFetcher } = require('../src/updates');
@@ -207,6 +207,117 @@ async function main() {
   assert.equal(create.calls[1][0], 'create');
   assert.equal(create.calls[1][1].name, '제5인격-봇');
   assert.match(create.calls[2][1].content, /123/);
+  assert.match(create.calls[2][1].content, /소식판을 올리지 못했어요/, 'board failure must still report the created channel');
+
+  // 전용 채널 상단 소식판
+  const boardFetches = [];
+  const boardErrors = [];
+  const boardHandler = createInteractionHandler(groups, { logError: (message) => boardErrors.push(message), fetchUpdate: async (_fetch, _now, language) => {
+    boardFetches.push(language);
+    return [{ date: '2026년 11월 28일', text: `${language} original`, summary: `${language} summary`, media: [], source: 'https://x.com/test/status/1' }];
+  } });
+  const boardMessage = (selected, author = 'bot') => ({
+    id: `board-${selected}`,
+    url: `https://discord.com/channels/g/c/board-${selected}`,
+    author: { id: author },
+    pinned: true,
+    edits: [],
+    components: [{ components: ['kr', 'jp', 'en', 'emma'].map((code) => ({ customId: `news:${code}`, disabled: code === selected })) }],
+    async edit(payload) { this.edits.push(payload); return this; },
+  });
+  const makeBoardChannel = ({ pins = [], first = null, pinFails = false, embedLinks = true } = {}) => {
+    const channel = {
+      id: 'c', type: 0, name: '제5인격-봇',
+      client: { user: { id: 'bot' } },
+      sent: [],
+      pinnedReasons: [],
+      permissionsFor: () => new PermissionsBitField(embedLinks ? [PermissionFlagsBits.EmbedLinks] : []),
+      messages: {
+        fetchPins: async () => ({ items: pins.map((message) => ({ message })) }),
+        fetch: async (options) => { channel.fetchOptions = options; return new Map(first ? [[first.id, first]] : []); },
+      },
+      async send(payload) {
+        const message = { id: 'new-board', url: 'https://discord.com/channels/g/c/new-board', author: { id: 'bot' }, payload,
+          async pin(reason) { if (pinFails) throw new Error('missing permission'); channel.pinnedReasons.push(reason); } };
+        channel.sent.push(message);
+        return message;
+      },
+    };
+    return channel;
+  };
+  const makeCreateBoardInteraction = (newChannel, existing = null) => {
+    const interaction = makeChannelInteraction({ existing });
+    interaction.guild.channels.create = async (options) => { interaction.calls.push(['create', options]); return newChannel; };
+    return interaction;
+  };
+  const freshChannel = makeBoardChannel();
+  const createBoard = makeCreateBoardInteraction(freshChannel);
+  await boardHandler(createBoard);
+  assert.equal(freshChannel.sent.length, 1, 'channel creation must post the news board');
+  assert.equal(freshChannel.sent[0].payload.embeds[0].data.description.includes('kr summary'), true);
+  assert.equal(freshChannel.sent[0].payload.components[0].components.length, 4, 'board must keep language buttons');
+  assert.equal(freshChannel.pinnedReasons.length, 1, 'board must be pinned');
+  assert.deepEqual(freshChannel.fetchOptions, { after: '0', limit: 1 }, 'board lookup must check the oldest message');
+  assert.match(createBoard.calls.at(-1)[1].content, /c>[\s\S]*소식판을 올려 고정/);
+
+  const noPinChannel = makeBoardChannel({ pinFails: true, embedLinks: false });
+  const noPin = makeCreateBoardInteraction(noPinChannel);
+  await boardHandler(noPin);
+  assert.equal(noPinChannel.sent.length, 1);
+  assert.deepEqual(noPinChannel.sent[0].payload.embeds, [], 'board must use text without embed permission');
+  assert.match(noPinChannel.sent[0].payload.content, /kr summary/);
+  assert.match(noPin.calls.at(-1)[1].content, /고정하지 못했어요/);
+
+  const pinnedJapanese = boardMessage('jp');
+  const existingChannel = makeBoardChannel({ pins: [pinnedJapanese] });
+  const existingBoard = makeCreateBoardInteraction(null, existingChannel);
+  await boardHandler(existingBoard);
+  assert.equal(existingChannel.sent.length, 0, 'existing board must be edited instead of posting another one');
+  assert.equal(pinnedJapanese.edits.length, 1);
+  assert.match(pinnedJapanese.edits[0].content, /일본/, 'existing board must keep its selected language');
+  assert.match(existingBoard.calls.at(-1)[1].content, /이미 전용 채널[\s\S]*갱신/);
+
+  const dedicatedUpdate = mockInteraction('캐릭터', 'survivor');
+  dedicatedUpdate.commandName = '업데이트';
+  dedicatedUpdate.guildId = 'g';
+  dedicatedUpdate.inGuild = () => true;
+  const firstBoard = boardMessage('en');
+  firstBoard.pinned = false;
+  dedicatedUpdate.channel = makeBoardChannel({ first: firstBoard });
+  dedicatedUpdate.deferReply = async function deferReply(options) { this.calls.push(['defer', options]); this.deferred = true; };
+  await boardHandler(dedicatedUpdate);
+  assert.equal(dedicatedUpdate.calls[0][1].flags, MessageFlags.Ephemeral, 'dedicated channel update reply must be private');
+  assert.equal(dedicatedUpdate.channel.sent.length, 0);
+  assert.equal(firstBoard.edits.length, 1, 'first bot board message must be refreshed');
+  assert.match(firstBoard.edits[0].embeds[0].data.description, /kr summary/, '/업데이트 must switch the board to Korean');
+  assert.match(dedicatedUpdate.calls[1][1].content, /갱신했어요.*board-en/);
+
+  const strangerFirst = boardMessage('kr', 'someone-else');
+  const strangerChannel = makeBoardChannel({ first: strangerFirst });
+  const strangerUpdate = mockInteraction('캐릭터', 'survivor');
+  strangerUpdate.commandName = '업데이트';
+  strangerUpdate.inGuild = () => true;
+  strangerUpdate.channel = strangerChannel;
+  await boardHandler(strangerUpdate);
+  assert.equal(strangerFirst.edits.length, 0, 'other authors messages must not be edited');
+  assert.equal(strangerChannel.sent.length, 1);
+  assert.match(strangerUpdate.calls.at(-1)[1].content, /올렸어요.*new-board/);
+
+  const refreshedEnglish = boardMessage('en');
+  const periodicChannel = makeBoardChannel({ pins: [refreshedEnglish] });
+  const emptyChannel = makeBoardChannel();
+  const ordinaryBoardChannel = { ...makeBoardChannel({ pins: [boardMessage('kr')] }), name: '일반' };
+  boardFetches.length = 0;
+  await boardHandler.refreshNewsBoards([periodicChannel, emptyChannel, ordinaryBoardChannel]);
+  assert.equal(refreshedEnglish.edits.length, 1, 'periodic refresh must update existing boards');
+  assert.deepEqual(boardFetches, ['en'], 'periodic refresh must keep the selected language and skip other channels');
+  assert.equal(emptyChannel.sent.length, 0, 'periodic refresh must not post new boards');
+  const brokenChannel = makeBoardChannel();
+  brokenChannel.messages.fetchPins = async () => { throw new Error('denied'); };
+  brokenChannel.messages.fetch = async () => { throw new Error('denied'); };
+  boardErrors.length = 0;
+  await boardHandler.refreshNewsBoards([brokenChannel]);
+  assert.equal(boardErrors.length, 1, 'periodic refresh errors must be logged without throwing');
   const dedicated = mockInteraction('캐릭터', 'survivor');
   dedicated.channel = { type: 0, name: '제5인격-봇' };
   dedicated.guildId = 'g';

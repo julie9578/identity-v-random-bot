@@ -13,6 +13,7 @@
 - `src/personas.js`: 진영별 인격 목록과 중복 없는 두 인격 조합 선택
 - `src/persona-images.js` 및 `assets/personas/`: 진영·조합별 자체 제작 시계 도식과 첨부파일 선택
 - `src/updates.js` 및 `src/translations.js`: `/업데이트`용 공식 X 게시글 파싱·발췌와 일본어·영어 규칙 기반 부분 번역
+- `src/news-board.js` 및 `src/channel-cleanup.js`: 전용 채널 상단 `/업데이트` 소식판 찾기와 전용 채널 메시지 정리
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사

@@ -5,6 +5,8 @@ const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
 const { X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
 const { inviteUrl } = require('./invite');
+const { boardLanguage, findNewsBoard } = require('./news-board');
+const { CHANNEL_NAME, isDedicatedChannel } = require('./channel-cleanup');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 
@@ -35,7 +37,7 @@ function createInteractionHandler(characterGroups, options = {}) {
   const logError = options.logError || ((message) => console.error(message));
   const schedule = options.schedule || setTimeout;
   const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
-  const channelName = '제5인격-봇';
+  const channelName = CHANNEL_NAME;
   const pendingChannelCreates = new Set();
 
   const buttons = (selected) => [new ActionRowBuilder().addComponents(
@@ -46,7 +48,7 @@ function createInteractionHandler(characterGroups, options = {}) {
       .setDisabled(code === selected)),
   )];
 
-  async function showNews(interaction, language) {
+  async function newsPayload(language, useEmbeds) {
     const updates = await fetchUpdate(language);
     const profile = X_PROFILES[language];
     const translation = profileTranslation(language);
@@ -54,10 +56,8 @@ function createInteractionHandler(characterGroups, options = {}) {
     const heading = `📢 제5인격 최신 소식 · ${profile.title || `공식 ${profile.label} X 계정`}${translation === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}`;
     const text = `${heading}\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
     const components = buttons(language);
-    if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
-      await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
-      return;
-    }
+    const plain = { content: text, embeds: [], components, allowedMentions: { parse: [] } };
+    if (!useEmbeds) return { payload: plain, plain };
     const embeds = updates.map((update, index) => {
       const mediaNote = update.video ? '\n\n🎬 동영상은 원본 게시글에서 확인해 주세요.' : update.media.length ? '\n\n🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.' : '';
       const embed = new EmbedBuilder()
@@ -68,14 +68,74 @@ function createInteractionHandler(characterGroups, options = {}) {
       if (update.media[0]) embed.setThumbnail(update.media[0]);
       return embed;
     });
+    return { payload: { content: heading, embeds, components, allowedMentions: { parse: [] } }, plain };
+  }
+
+  // 임베드 전송이 실패하면 텍스트로 한 번 더 시도합니다.
+  async function sendWithFallback(send, { payload, plain }) {
+    if (payload === plain) return send(plain);
     try {
-      await interaction.editReply({ content: heading, embeds, components, allowedMentions: { parse: [] } });
+      return await send(payload);
     } catch {
-      await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
+      return send(plain);
     }
   }
 
-  return async function handleInteraction(interaction) {
+  async function showNews(interaction, language) {
+    const news = await newsPayload(language, canUse(interaction, PermissionFlagsBits.EmbedLinks));
+    await sendWithFallback((payload) => interaction.editReply(payload), news);
+  }
+
+  // 전용 채널 상단(고정 메시지 또는 첫 메시지)의 소식판을 갱신하고, 없으면 새로 올려 고정합니다.
+  async function refreshNewsBoard(channel, { language, create = true } = {}) {
+    const botId = channel?.client?.user?.id;
+    if (!botId || typeof channel.send !== 'function') throw new Error('소식판을 올릴 채널을 확인할 수 없습니다.');
+    const board = await findNewsBoard(channel, botId);
+    if (!board && !create) return null;
+    const selected = language || (board ? boardLanguage(board, Object.keys(X_PROFILES)) : 'kr');
+    const permissions = typeof channel.permissionsFor === 'function' ? channel.permissionsFor(channel.client.user) : null;
+    const news = await newsPayload(selected, !permissions || permissions.has(PermissionFlagsBits.EmbedLinks));
+    if (board) {
+      await sendWithFallback((payload) => board.edit(payload), news);
+      return { message: board, created: false, pinned: Boolean(board.pinned) };
+    }
+    const message = await sendWithFallback((payload) => channel.send(payload), news);
+    let pinned = false;
+    try {
+      await message.pin('제5인격 봇 소식판을 채널 상단에 고정');
+      pinned = true;
+    } catch {
+      logError('소식판을 고정하지 못했습니다. 봇의 메시지 관리 권한을 확인해 주세요.');
+    }
+    return { message, created: true, pinned };
+  }
+
+  // 주기적 갱신은 이미 있는 소식판만 수정하고 새 메시지를 보내지 않습니다.
+  async function refreshNewsBoards(channels) {
+    for (const channel of channels) {
+      if (!isDedicatedChannel(channel)) continue;
+      try {
+        await refreshNewsBoard(channel, { create: false });
+      } catch {
+        logError('전용 채널 소식판을 갱신하지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
+      }
+    }
+  }
+
+  async function boardNote(channel) {
+    try {
+      const result = await refreshNewsBoard(channel);
+      if (!result.created) return '\n채널 상단 소식판을 최신 내용으로 갱신했어요.';
+      return result.pinned
+        ? '\n채널 상단에 /업데이트 소식판을 올려 고정했어요.'
+        : '\n채널에 소식판을 올렸지만 고정하지 못했어요. 봇의 메시지 관리 권한을 확인해 주세요.';
+    } catch {
+      logError('전용 채널 소식판을 올리지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
+      return '\n소식판을 올리지 못했어요. 봇의 메시지 보내기·메시지 기록 보기 권한을 확인한 뒤 채널에서 /업데이트를 실행해 주세요.';
+    }
+  }
+
+  const handleInteraction = async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && interaction.customId?.startsWith('news:') && Object.hasOwn(X_PROFILES, interaction.customId.slice(5));
     if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
 
@@ -104,7 +164,8 @@ function createInteractionHandler(characterGroups, options = {}) {
           const channels = await interaction.guild.channels.fetch();
           const existing = channels.find((channel) => channel && channel.type === ChannelType.GuildText && channel.name === channelName);
           if (existing) {
-            await interaction.editReply({ content: `이미 전용 채널이 있어요: <#${existing.id}>` });
+            const note = await boardNote(existing);
+            await interaction.editReply({ content: `이미 전용 채널이 있어요: <#${existing.id}>${note}` });
             return;
           }
           const me = await interaction.guild.members.fetchMe();
@@ -126,7 +187,8 @@ function createInteractionHandler(characterGroups, options = {}) {
             topic: '제5인격 봇 소식 및 명령어 채널 · /업데이트로 나라별 소식 확인',
             reason: '서버 관리자가 제5인격 봇 전용 채널 생성 요청',
           });
-          await interaction.editReply({ content: `전용 채널을 만들었어요: <#${channel.id}>\n채널에서 /업데이트를 사용해 보세요.` });
+          const note = await boardNote(channel);
+          await interaction.editReply({ content: `전용 채널을 만들었어요: <#${channel.id}>${note}` });
         } catch {
           if (!interaction.deferred && !interaction.replied) throw new Error('채널 생성 응답을 시작하지 못했습니다.');
           await interaction.editReply({ content: '채널을 만들지 못했어요. 봇의 채널 관리 권한과 서버 채널 개수를 확인한 뒤 다시 시도해 주세요.' });
@@ -136,6 +198,17 @@ function createInteractionHandler(characterGroups, options = {}) {
         return;
       }
       if (interaction.commandName === updateCommandName) {
+        if (interaction.inGuild?.() && isDedicatedChannel(interaction.channel)) {
+          // 전용 채널에서는 새 메시지를 쌓지 않고 상단 소식판을 갱신합니다.
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+          const result = await refreshNewsBoard(interaction.channel, { language: 'kr' });
+          const link = result.message?.url ? ` ${result.message.url}` : '';
+          const content = !result.created
+            ? `채널 상단 소식판을 최신 내용으로 갱신했어요.${link}`
+            : `채널 상단에 소식판을 올렸어요.${link}${result.pinned ? '' : '\n봇의 메시지 관리 권한이 없어 고정하지 못했어요.'}`;
+          await interaction.editReply({ content });
+          return;
+        }
         await interaction.deferReply();
         await showNews(interaction, 'kr');
         return;
@@ -241,6 +314,8 @@ function createInteractionHandler(characterGroups, options = {}) {
       }
     }
   };
+  handleInteraction.refreshNewsBoards = refreshNewsBoards;
+  return handleInteraction;
 }
 
 module.exports = { RANDOM_COMPACT_DELAY_MS, characterEmojis, createInteractionHandler, validateCharacterGroups };

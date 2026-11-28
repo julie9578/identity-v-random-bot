@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Events, GatewayIntentBits } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('./interactions');
-const { createChannelCleanup } = require('./channel-cleanup');
+const { createChannelCleanup, isDedicatedChannel } = require('./channel-cleanup');
+
+const NEWS_BOARD_REFRESH_MS = 60 * 60 * 1000;
 
 const dataPath = path.join(__dirname, '..', 'characters.json');
 let characterGroups;
@@ -18,19 +20,24 @@ try {
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
-client.once(Events.ClientReady, (readyClient) => {
-  console.log(`${readyClient.user.tag} 봇이 준비되었습니다.`);
-});
-
 const cleanup = createChannelCleanup();
 const handleInteraction = createInteractionHandler(characterGroups);
+
+// 전용 채널 상단 소식판을 X 소식 캐시 주기(1시간)에 맞춰 갱신합니다.
+const refreshBoards = () => handleInteraction.refreshNewsBoards(client.channels.cache.filter(isDedicatedChannel).values())
+  .catch(() => console.error('전용 채널 소식판 갱신 중 오류가 발생했습니다.'));
+
+client.once(Events.ClientReady, (readyClient) => {
+  console.log(`${readyClient.user.tag} 봇이 준비되었습니다.`);
+  refreshBoards();
+  setInterval(refreshBoards, NEWS_BOARD_REFRESH_MS);
+});
+
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
-    const key = cleanup.beginInteraction(interaction);
     await handleInteraction(interaction);
-    await cleanup.finishInteraction(interaction, key);
   } catch {
-    console.error('명령어 정리 중 오류가 발생했습니다.');
+    console.error('명령어 처리 중 오류가 발생했습니다.');
   }
 });
 client.on(Events.MessageCreate, cleanup.onMessage);
