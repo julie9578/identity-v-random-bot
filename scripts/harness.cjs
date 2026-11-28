@@ -211,7 +211,7 @@ check('update parsing', () => {
   const englishEvent = formatNotice('Event starts. Free costume. Reward available. More details.', 'en');
   assert(englishEvent.summary.split('\n').length === 3 && englishEvent.summary.includes('이벤트'), 'English event must use three lines');
   const japaneseWrapped = formatNotice('演繹の星に見事輝いた\nエルナンドさんのSSR衣装を公開！\n\n勇士としての装いに\nムレータがかっこいい…！\n\n12月3日が待ちきれないの！', 'jp');
-  assert(japaneseWrapped.summary === '연역의 별에 훌륭하게 빛난 에르난도 씨의 SSR 스킨을 공개!\n용사로서의 차림에 물레타가 멋있어…！\n12월 3일이 기다려져!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
+  assert(japaneseWrapped.summary === '연역의 별에 훌륭하게 빛난 에르난도 씨의 SSR 스킨을 공개!\n용사로서의 차림에 물레타가 멋있어…!\n12월 3일이 기다려져!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
   const japaneseParagraphs = formatNotice('11月27日は狂眼\nバルクの記念日\n\n舞台、人間、物語\nすべては基盤の上で踊らされている。', 'jp');
   assert(japaneseParagraphs.summary === '11월 27일은 광기의 눈 발크의 기념일\n무대, 인간, 이야기 모든 것은 기반의 위에서 농락당하고 있어.', 'Japanese blank lines must separate sentences');
   assert(formatNotice('イベント開催。衣装登場。報酬入手。詳細です。', 'jp').summary === '이벤트 개최.\n스킨 등장.\n보상 획득.', 'Japanese sentences without spaces must split after translated punctuation');
@@ -303,6 +303,15 @@ check('update parsing', () => {
   // 이슈 #26: 스토리 PV 공지 형식(S45・정수 2의, 満たす, ドラマティックに, 望むがままに, 含む)
   assert(formatNotice('S45・真髄2のストーリーPVを公開！\n\n人間の欲望を満たすこの容器は\nどんな物語もドラマティックに演出する。', 'jp').summary === 'S45·정수 2의 스토리 PV를 공개!\n인간의 욕망을 채우는 이 그릇은 어떤 이야기도 드라마틱하게 연출합니다.', 'Japanese story PV notice must translate dots, particles after digits and common verbs');
   assert(formatNotice('すべては、望むがままに！\nオペラ歌手のSSR衣装を含む新真髄', 'jp').summary === '모든 것은, 바라는 대로!\n오페라 가수의 SSR 스킨을 포함한 신규 정수', 'Japanese 望むがままに and 含む must be translated');
+  // 이슈 #27~#30: 전각 부호, すると, 조사 결합, 영어 Season N
+  assert(formatNotice('抽選期間：11月19日(木)～11月26日(木)', 'jp').summary === '추첨 기간: 11월 19일(목)~11월 26일(목)', 'full-width colon and tilde ranges must become Korean punctuation');
+  assert(formatNotice('ムレータがかっこいい…！', 'jp').summary === '물레타가 멋있어…!', 'ellipsis followed by a full-width exclamation must be normalized');
+  assert(formatNotice('～ おひるねタイム ～Vol.2', 'jp').summary.startsWith('～ '), 'decorative tildes around titles must stay');
+  assert(formatNotice('イベントに参加すると、ますます楽しい', 'jp').summary === '이벤트에 참가하면, 점점 더 즐거운', 'する+と must be 하면 and ますます must be translated');
+  assert(formatNotice('エマたちも参加中！荘園への縁を繋ごう', 'jp').summary.startsWith('엠마들도 참가 중!') && formatNotice('荘園への縁', 'jp').summary.startsWith('장원으로의'), 'たち+も and へ+の must choose the right Korean particles');
+  assert(formatNotice('11月26日からのコラボ', 'jp').summary === '11월 26일부터의 컬래버레이션', 'から+の after a date must be 부터의');
+  assert(formatNotice('素直にさらけ出して。キュートなエマが', 'jp').summary.includes('솔직하게') && formatNotice('キュートなエマが', 'jp').summary.startsWith('큐트한 엠마'), 'na-adjective particles に and な must be translated');
+  assert(formatNotice('Cryptic Notes Season 1 starts with the limited-edition S Costume', 'en').summary === '수기 시즌 1 시작 with the 한정판 S 스킨', 'English Season N and limited-edition must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
