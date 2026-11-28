@@ -1,16 +1,13 @@
 #!/usr/bin/env node
 // 일본어·영어·엠마 소식 공식 X 계정의 최근 게시글을 읽어 번역 규칙이 놓친 표현을 찾습니다.
 // 놓친 표현이 있는 게시글마다 GitHub 이슈(라벨 translation-gap)를 한 번만 만듭니다.
-// 토큰이나 Discord 자격 증명은 필요 없으며 이슈 작성에는 gh CLI의 GITHUB_TOKEN만 사용합니다.
+// Discord 자격 증명은 필요 없으며 이슈 작성에는 GitHub 토큰(Issues 쓰기 권한)만 사용합니다.
 //
-//   node scripts/translation-scan.cjs              게시글을 읽고 이슈를 만듭니다(gh 필요)
+//   node scripts/translation-scan.cjs              게시글을 읽고 이슈를 만듭니다(GITHUB_TOKEN 또는 gh 로그인 필요)
 //   node scripts/translation-scan.cjs --dry-run    이슈를 만들지 않고 결과만 출력합니다
 //   node scripts/translation-scan.cjs --json       결과를 JSON으로 출력합니다(--dry-run 포함)
 
 const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { X_PROFILES, parseXProfileHtml, profileTranslation, translateNotice } = require('../src/updates');
 
 const ACCOUNTS = ['jp', 'en', 'emma'];
@@ -68,33 +65,61 @@ function issueBody(code, post, gaps) {
   ].join('\n');
 }
 
-function gh(args, options = {}) {
-  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options });
-}
+// GitHub REST API로 이슈를 다룹니다. gh CLI가 없는 서버에서도 동작하도록 fetch만 사용합니다.
+// 토큰은 GITHUB_TOKEN/GH_TOKEN 환경변수에서 읽고, 없으면 로컬 gh 로그인 토큰을 빌립니다. 출력하거나 기록하지 않습니다.
+const REPOSITORY = process.env.GITHUB_REPOSITORY || 'julie9578/identity-v-random-bot';
 
-function issueExists(postId) {
-  const found = JSON.parse(gh(['issue', 'list', '--state', 'all', '--label', ISSUE_LABEL, '--search', `[post:${postId}] in:title`, '--json', 'number,title', '--limit', '5']));
-  return found.some((issue) => issue.title.includes(`[post:${postId}]`));
-}
-
-function ensureLabel() {
+function githubToken() {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (token) return token;
   try {
-    gh(['label', 'create', ISSUE_LABEL, '--color', 'fbca04', '--description', '번역 규칙이 놓친 표현']);
+    return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
-    // 이미 있으면 무시합니다.
+    throw new Error('GitHub 토큰이 없습니다. GITHUB_TOKEN을 설정하거나 gh auth login을 하세요.');
   }
 }
 
-function createIssue(code, post, gaps) {
+async function github(method, route, body, { allow = [] } = {}) {
+  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}${route}`, {
+    method,
+    signal: AbortSignal.timeout(20000),
+    headers: {
+      Authorization: `Bearer ${githubToken()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'identity-v-random-bot translation scan',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok && !allow.includes(response.status)) throw new Error(`GitHub API ${method} ${route} → HTTP ${response.status}`);
+  return response.status === 204 ? null : response.json().catch(() => null);
+}
+
+// 이미 이슈가 있는(열림·닫힘 모두) 게시글 ID 집합입니다.
+async function existingPostIds() {
+  const ids = new Set();
+  for (let page = 1; page <= 10; page += 1) {
+    const issues = await github('GET', `/issues?labels=${ISSUE_LABEL}&state=all&per_page=100&page=${page}`);
+    for (const issue of issues || []) {
+      const id = issue.title?.match(/\[post:(\d+)\]/)?.[1];
+      if (id && !issue.pull_request) ids.add(id);
+    }
+    if (!issues || issues.length < 100) break;
+  }
+  return ids;
+}
+
+async function ensureLabel() {
+  // 이미 있으면 422이므로 무시합니다.
+  await github('POST', '/labels', { name: ISSUE_LABEL, color: 'fbca04', description: '번역 규칙이 놓친 표현' }, { allow: [422] });
+}
+
+async function createIssue(code, post, gaps) {
   const profile = X_PROFILES[code];
   const title = `번역 점검: ${profile.label} ${post.date || ''} [post:${post.id}]`.replace(/\s+/g, ' ');
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'translation-scan-')), 'body.md');
-  fs.writeFileSync(file, issueBody(code, post, gaps), 'utf8');
-  try {
-    return gh(['issue', 'create', '--title', title, '--label', ISSUE_LABEL, '--body-file', file]).trim();
-  } finally {
-    fs.rmSync(path.dirname(file), { recursive: true, force: true });
-  }
+  const issue = await github('POST', '/issues', { title, body: issueBody(code, post, gaps), labels: [ISSUE_LABEL] });
+  return issue.html_url;
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -127,11 +152,12 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (dryRun) return 0;
 
-  ensureLabel();
+  await ensureLabel();
+  const known = await existingPostIds();
   let created = 0;
   for (const item of report.filter((entry) => entry.residual.length)) {
-    if (issueExists(item.id)) continue;
-    const url = createIssue(item.account, { id: item.id, source: item.source, text: item.text, date: new Date(item.createdAt).toISOString().slice(0, 10) }, item);
+    if (known.has(item.id)) continue;
+    const url = await createIssue(item.account, { id: item.id, source: item.source, text: item.text, date: new Date(item.createdAt).toISOString().slice(0, 10) }, item);
     created += 1;
     console.log(`이슈 생성: ${url}`);
   }

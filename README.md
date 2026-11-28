@@ -272,7 +272,7 @@ GitHub Actions도 push 및 pull request마다 동일한 harness를 실행합니�
 
 ### 번역 규칙 자동 점검
 
-`scripts/translation-scan.cjs`는 공식 일본어·영어·엠마 소식 X 계정의 최근 게시글을 읽고, 번역 후에도 남은 일본어 덩어리와 영어 고유 용어를 찾습니다. `--dry-run`은 이슈를 만들지 않고 결과만 출력하고, 옵션 없이 실행하면(`gh` 로그인 필요) 놓친 표현이 있는 게시글마다 `translation-gap` 라벨 이슈를 한 번만 만듭니다(제목의 `[post:ID]`로 중복 방지). 봇 토큰이나 Secret은 쓰지 않습니다. GitHub Actions 서버의 IP는 X가 접속을 막아(HTTP 403) Actions에서 실행할 수 없으므로, 이 PC에서 도는 Claude Code 일일 작업이 하루에 한 번 이 스크립트를 실행하고 `translation-gap` 이슈를 해결(`src/translations.js` 규칙과 `scripts/harness.cjs` 테스트 추가, 커밋·푸시, 이슈 닫기)합니다. X가 공개 프로필에서 계정당 최근 5개 안팎만 제공하므로 매일 확인해야 놓치지 않습니다. VM 배포는 자동으로 하지 않습니다.
+`scripts/translation-scan.cjs`는 공식 일본어·영어·엠마 소식 X 계정의 최근 게시글을 읽고, 번역 후에도 남은 일본어 덩어리와 영어 고유 용어를 찾습니다. `--dry-run`은 이슈를 만들지 않고 결과만 출력하고, 옵션 없이 실행하면(`gh` 로그인 필요) 놓친 표현이 있는 게시글마다 `translation-gap` 라벨 이슈를 한 번만 만듭니다(제목의 `[post:ID]`로 중복 방지). 봇 토큰이나 Secret은 쓰지 않습니다. GitHub Actions 서버의 IP는 X가 접속을 막아(HTTP 403) Actions에서 실행할 수 없습니다. 항상 켜져 있는 Oracle VM에서는 접속되므로 `deploy/oracle/install-translation-scan.sh`가 설치하는 systemd 타이머(`identity-v-translation-scan.timer`, 한국 시간 매일 오전 7시 7분, 꺼져 있던 실행은 켜질 때 보충)가 PC와 무관하게 이 스크립트를 실행합니다. 서비스는 이 저장소의 Issues 쓰기 권한만 가진 fine-grained 토큰을 `/etc/identity-v-translation-scan.env`(root 전용, `GITHUB_TOKEN=`)에서 읽으며 Discord 토큰은 읽지 않습니다. 토큰은 저장소에 넣지 마세요. 이슈를 해결(`src/translations.js` 규칙과 `scripts/harness.cjs` 테스트 추가)하는 일은 Claude Code의 일일 작업이 맡습니다. X가 공개 프로필에서 계정당 최근 5개 안팎만 제공하므로 매일 확인해야 놓치지 않습니다. VM 배포는 자동으로 하지 않습니다.
 
 ## 캐릭터 이름과 이미지 수정
 

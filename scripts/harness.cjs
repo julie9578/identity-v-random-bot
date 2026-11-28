@@ -298,6 +298,12 @@ check('deployment configuration', () => {
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
 
+  const scanService = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-translation-scan.service'), 'utf8');
+  const scanTimer = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-translation-scan.timer'), 'utf8');
+  assert(scanService.includes('EnvironmentFile=/etc/identity-v-translation-scan.env') && !scanService.includes('identity-v-random-bot.env'), 'translation scan service must use its own env file and not read the Discord env file');
+  assert(!/GITHUB_TOKEN=\S/.test(scanService + scanTimer), 'translation scan units must not contain a GitHub token');
+  assert(scanTimer.includes('OnCalendar=') && scanTimer.includes('Persistent=true'), 'translation scan timer must run daily and catch up after downtime');
+
   const systemd = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-random-bot.service'), 'utf8');
   assert(systemd.includes('Restart=always'), 'Oracle VM service should restart the bot after exit');
   assert(systemd.includes('EnvironmentFile=/etc/identity-v-random-bot.env'), 'systemd should read private env file');

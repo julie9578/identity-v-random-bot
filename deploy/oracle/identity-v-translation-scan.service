@@ -1,0 +1,18 @@
+[Unit]
+Description=Identity V bot translation gap scan (files GitHub issues)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=identitybot
+Group=identitybot
+WorkingDirectory=/opt/identity-v-random-bot
+# GITHUB_TOKEN(이 저장소 Issues 쓰기 권한만 있는 fine-grained 토큰)만 들어 있습니다. Discord 토큰은 읽지 않습니다.
+EnvironmentFile=/etc/identity-v-translation-scan.env
+ExecStart=/usr/bin/node /opt/identity-v-random-bot/scripts/translation-scan.cjs
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

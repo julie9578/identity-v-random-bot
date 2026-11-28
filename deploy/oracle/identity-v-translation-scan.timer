@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily translation gap scan for the Identity V bot
+
+[Timer]
+# 한국 시간 매일 오전 7시 7분(= UTC 22:07). 꺼져 있던 동안 놓친 실행은 켜질 때 한 번 실행합니다.
+OnCalendar=*-*-* 22:07:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
