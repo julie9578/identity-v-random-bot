@@ -1,9 +1,10 @@
 const X_PROFILES = {
-  kr: { label: '한국어', emoji: '🇰🇷', handle: 'identity5kr', profileUrl: 'https://x.com/identity5kr', statusPrefix: 'https://x.com/identity5kr/status/' },
-  jp: { label: '일본어', emoji: '🇯🇵', handle: 'IdentityVJP', profileUrl: 'https://x.com/IdentityVJP', statusPrefix: 'https://x.com/IdentityVJP/status/' },
-  en: { label: '영어', emoji: '🇺🇸', handle: 'GameIdentityV', profileUrl: 'https://x.com/GameIdentityV', statusPrefix: 'https://x.com/GameIdentityV/status/' },
+  kr: { label: '한국어', emoji: '🌺', handle: 'identity5kr', profileUrl: 'https://x.com/identity5kr', statusPrefix: 'https://x.com/identity5kr/status/' },
+  jp: { label: '일본어', emoji: '🗾', handle: 'IdentityVJP', profileUrl: 'https://x.com/IdentityVJP', statusPrefix: 'https://x.com/IdentityVJP/status/' },
+  en: { label: '영어', emoji: '🌐', handle: 'GameIdentityV', profileUrl: 'https://x.com/GameIdentityV', statusPrefix: 'https://x.com/GameIdentityV/status/' },
   // 일본 공식 계정이 운영하는 엠마의 콜라보·굿즈 소식 계정입니다. 일본어 번역 규칙을 사용합니다.
-  // 엠마는 게임 속 정원사 캐릭터라서 나라 국기 대신 정원사를 나타내는 새싹 이모지(🌱)를 씁니다.
+  // 국기 이모지는 Windows에서 "KR", "JP" 글자로 보이므로 쓰지 않습니다. 한국 🌺(무궁화), 일본 🗾(일본 지도), 영어(글로벌) 🌐,
+  // 엠마는 게임 속 정원사 캐릭터라서 정원사를 나타내는 새싹 이모지(🌱)를 씁니다.
   emma: { label: '엠마 소식', emoji: '🌱', title: '공식 엠마 소식 X 계정 (일본어 콜라보·굿즈)', translation: 'jp', handle: 'EmmaIdentityVJP', profileUrl: 'https://x.com/EmmaIdentityVJP', statusPrefix: 'https://x.com/EmmaIdentityVJP/status/' },
 };
 
