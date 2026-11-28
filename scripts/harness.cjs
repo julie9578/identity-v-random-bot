@@ -221,7 +221,7 @@ check('update parsing', () => {
   assert(X_PROFILES.emma?.handle === 'EmmaIdentityVJP' && X_PROFILES.emma.profileUrl === 'https://x.com/EmmaIdentityVJP' && profileTranslation('emma') === 'jp', 'Emma account must use the Japanese translation rules');
   assert(Object.keys(X_PROFILES).join(',') === 'kr,jp,en,emma', 'update buttons must keep their order');
   assert(formatNotice('コラボポテトセットを購入すると\nゲーム内「落書き」の\nシリアルコードが貰えるの♪', 'jp').summary === '컬래버레이션 감자튀김 세트를 구매하면 게임 내 「낙서」의 시리얼 코드가 받을 수 있어♪', 'Emma goods posts must translate goods terms');
-  assert(formatNotice('本日より通販が開始なの✨\n抽選で３名様に関連グッズを🎁', 'jp').summary === '오늘부터 온라인 판매가 시작✨\n추첨으로 3명에 관련 굿즈를 🎁', 'full-width numbers and Emma sentence endings must be handled');
+  assert(formatNotice('本日より通販が開始なの✨\n\n抽選で３名様に関連グッズを🎁', 'jp').summary === '오늘부터 온라인 판매가 시작✨\n추첨으로 3명에 관련 굿즈를 🎁', 'full-width numbers and Emma sentence endings must be handled');
   const englishGreeting = formatNotice('Dear Visitors,\nMatador\'s Costume is here!~ Don\'t miss its arrival on December 3! Log in for events.', 'en');
   assert(englishGreeting.summary === '투우사의 스킨 등장!~\n12월 3일 출시를 놓치지 마세요!\n로그인 for 이벤트.', 'English greeting must be removed and names, phrases and months translated');
   assert(formatNotice('ONCE Series Costume for The Mind\'s Eye will be available on December 3, don\'t forget to log in and get it!', 'en').summary === '맹인의 ONCE 시리즈 스킨 12월 3일부터 이용 가능합니다, 잊지 말고 로그인해서 받아 가세요!', 'English costume announcements must be rearranged');
