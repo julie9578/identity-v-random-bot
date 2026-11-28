@@ -14,7 +14,7 @@ const ACCOUNTS = ['jp', 'en', 'emma'];
 const POSTS_PER_ACCOUNT = 10;
 const ISSUE_LABEL = 'translation-gap';
 // 문장 첫머리에 오는 흔한 영어 단어는 용어가 아니므로 제외합니다.
-const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade']);
+const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories']);
 
 // 번역 후에도 남은 일본어 덩어리(가나·한자)와 영어 고유 용어를 돌려줍니다.
 function findGaps(text, language) {

@@ -101,7 +101,7 @@ const ENGLISH_RULES = [
   [/\bbug fix(?:es)?\b/gi, '버그 수정'], [/\bknown issues?\b/gi, '알려진 문제'], [/\blogin bonus(?:es)?\b/gi, '로그인 보상'],
   [/\bpre-?registration\b/gi, '사전 등록'], [/\b(?:re-?post|retweet)s?\b/gi, '리포스트'], [/\bfollow us\b/gi, '팔로우해 주세요'],
   [/\bpatch notes?\b/gi, '패치 노트'], [/\bdiscount cards?\b/gi, '할인 카드'], [/\bwish ?list\b/gi, '위시리스트'],
-  [/\bDeduction Star\b/gi, '연역의 별'], [/\bONCE Series\b/g, '회귀 시리즈'], [/\bBlack Friday\b/gi, '블랙 프라이데이'], [/\bThanksgiving\b/gi, '추수감사절'],
+  [/\bDeduction Star\b/gi, '연역의 별'], [/\bONCE Series\b/g, '회귀 시리즈'], [/\b(?:Darkwoods|Dark Woods|Forest of No Return)\b/gi, '돌아올 수 없는 숲'], [/\bBlack Friday\b/gi, '블랙 프라이데이'], [/\bThanksgiving\b/gi, '추수감사절'],
   [/\bChristmas\b/gi, '크리스마스'], [/\bHalloween\b/gi, '할로윈'], [/\bLunar New Year\b/gi, '설날'], [/\bNew Year\b/gi, '새해'],
   [/\bSeries\b/g, '시리즈'], [/\bcostumes?\b/gi, '스킨'], [/\bskins?\b/gi, '스킨'],
   ...nameRules(ENGLISH_CHARACTERS, true),

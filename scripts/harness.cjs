@@ -245,7 +245,7 @@ check('update parsing', () => {
   assert(findGaps('庭師がログインした。', 'jp').residual.length === 0, 'fully translated Japanese must report no gaps');
   assert(findGaps('新しい謎のキャラ「ゼノン」が登場！', 'jp').residual.includes('ゼノン'), 'untranslated katakana names must be reported');
   assert(findGaps('Dear Visitors, Matador is here!', 'en').residual.length === 0, 'translated English names must not be reported');
-  assert(findGaps('Meet Zephyrus at Darkwoods!', 'en').residual.join(',') === 'Zephyrus,Darkwoods', 'untranslated English terms must be reported');
+  assert(findGaps('Meet Zephyrus at Rosewood!', 'en').residual.join(',') === 'Zephyrus,Rosewood', 'untranslated English terms must be reported');
   assert(formatNotice('今からロメロさんと\nかけっこしてくるの！', 'jp').summary === '지금부터 로메로 씨와 달리기하고 올게!', 'Japanese かけっこしてくる must read as running and coming back');
   assert(formatNotice('繊細なモチーフや輝きを\nぜひ間近でご覧くださいなの✨', 'jp').summary === '섬세한 모티프나 반짝임을 꼭 가까이서 살펴봐 주세요✨', 'Japanese ご覧ください must not be split by the generic ください rule');
   assert(formatNotice('ウェンディーズ・ファーストキッチンコラボ', 'jp').summary === '웬디스 퍼스트키친 컬래버레이션', 'Wendy\'s First Kitchen must use the Korean brand transliteration');
@@ -254,6 +254,8 @@ check('update parsing', () => {
   assert(formatNotice('Deduction Star Series A Costume', 'en').summary.includes('연역의 별 시리즈 A 스킨'), 'Deduction Star must use the Korean name 연역의 별');
   const verifiedNames = formatNotice('演繹の星のヘレナ、遡及シリーズのバルク、エルナンド・ロメロのムレータ', 'jp').summary;
   assert(verifiedNames.startsWith('연역의 별의 헬레나, 회귀 시리즈의 발크') && verifiedNames.includes('에르난도') && verifiedNames.includes('로메로') && verifiedNames.includes('물레타'), 'verified Korean names for Helena, Bulk, Hernando Romero, muleta and the Once series must be used');
+  assert(formatNotice('Think you can conquer Darkwoods at record speed?', 'en').summary === 'Think you can conquer 돌아올 수 없는 숲 at record speed?', 'Darkwoods must use the Korean map name 돌아올 수 없는 숲');
+  assert(findGaps('The Speed Championship: race through Darkwoods! My Memories: share moments.', 'en').residual.length === 0, 'English-only community event names and translated map names must not be reported');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
