@@ -296,6 +296,10 @@ check('update parsing', () => {
   assert(formatNotice('ストーリーPVを大公開！ゲームを遊んでダイスをためよう！', 'jp').summary.startsWith('스토리 PV를 대공개!') && formatNotice('ダイスをためよう', 'jp').summary.includes('주사위'), 'Japanese PV particles, 大公開 and ダイス(주사위) must be translated');
   assert(formatNotice('手記の加筆に新SSR衣装', 'jp').summary.startsWith('수기 작성에 신규 SSR 스킨'), 'Japanese 手記の加筆 and 新+Latin must be translated');
   assert(formatNotice('Cryptic Notes furniture and Emote are in the Little Nightmares collab', 'en').summary === '수기 가구 and 감정 표현 are in the 리틀 나이트메어 컬래버레이션', 'English game terms with Korean names must be translated');
+  // 이슈 #21, #22: 나무위키에서 확인한 한국어 표기와 한국어 표기가 없는 이름(영어 공식 표기 유지)
+  assert(formatNotice('キーガンさん、ウェンディさん、キーガン・ニコラス・キーオ', 'jp').summary === '코건 씨, 웬디 씨, 코건 니콜라스 키오', 'Clerk Keegan(코건) and Meteorologist Wendy(웬디) must use the Korean names');
+  assert(formatNotice('機械技師＆「心の獣」のSSR衣装、ロイ・カフィさん', 'jp').summary.includes('Herztier') && formatNotice('出版編集者ロイ・カフィさん', 'jp').summary.includes('Roy Kafe'), 'names without Korean spelling must keep the official English spelling');
+  assert(formatNotice("Wendy's A Costume and Wendy's First Kitchen", 'en').summary.startsWith('웬디의 A 스킨'), 'Wendy possessive before a costume is the character, not the restaurant');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
