@@ -15,6 +15,7 @@ function inviteUrl(clientId, guildId) {
     PermissionFlagsBits.ManageChannels,
     PermissionFlagsBits.ManageMessages,
     PermissionFlagsBits.ReadMessageHistory,
+    PermissionFlagsBits.PinMessages,
   ]).bitfield.toString());
   if (guildId !== undefined) {
     if (typeof guildId !== 'string' || !/^\d{17,20}$/.test(guildId)) {

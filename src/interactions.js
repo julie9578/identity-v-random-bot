@@ -9,6 +9,7 @@ const { boardLanguage, findNewsBoard } = require('./news-board');
 const { CHANNEL_NAME, isDedicatedChannel } = require('./channel-cleanup');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
+const UPDATE_NOTICE_DELETE_MS = 5 * 1000;
 
 const characterEmojis = new Map([
   ['행운아', '🍀'], ['의사', '💉'], ['변호사', '⚖️'], ['도둑', '🔦'], ['정원사', '🌱'], ['마술사', '🎩'], ['모험가', '🗺️'], ['용병', '🛡️'], ['공군', '✈️'], ['샤먼', '🔮'], ['기계공', '⚙️'], ['포워드', '🏈'], ['맹인', '🦯'], ['조향사', '🌸'], ['카우보이', '🤠'], ['무희', '💃'], ['선지자', '🦉'], ['납관사', '⚰️'], ['탐사원', '🧲'], ['주술사', '🪄'], ['야만인', '🐗'], ['곡예사', '🎪'], ['항해사', '⚓'], ['바텐더', '🍸'], ['우편 배달부', '✉️'], ['묘지기', '🪦'], ['죄수', '⚡'], ['곤충학자', '🦋'], ['화가', '🎨'], ['타자', '🏏'], ['장난감 상인', '🧸'], ['심리학자', '🧠'], ['환자', '🪝'], ['소설가', '📖'], ['여자아이', '👧'], ['우는 광대', '🤡'], ['교수', '🦎'], ['골동품 상인', '🏺'], ['작곡가', '🎼'], ['기자', '📰'], ['항공 전문가', '🛩️'], ['치어리더', '📣'], ['인형사', '🧵'], ['화재조사관', '🔥'], ['파로 부인', '🪶'], ['기사', '⚔️'], ['기상학자', '🌦️'], ['궁수', '🏹'], ['탈출 마스터', '💨'], ['환등사', '🎞️'], ['투우사', '🐂'], ['무언극 아티스트', '🎭'], ['신동', '🐹'],
@@ -105,9 +106,32 @@ function createInteractionHandler(characterGroups, options = {}) {
       await message.pin('제5인격 봇 소식판을 채널 상단에 고정');
       pinned = true;
     } catch {
-      logError('소식판을 고정하지 못했습니다. 봇의 메시지 관리 권한을 확인해 주세요.');
+      logError('소식판을 고정하지 못했습니다. 봇의 메시지 고정 권한을 확인해 주세요.');
     }
     return { message, created: true, pinned };
+  }
+
+  // 전용 채널 관리에 필요한 봇 권한 중 빠진 것을 안내 문구로 돌려줍니다.
+  function permissionWarning(channel) {
+    const permissions = typeof channel?.permissionsFor === 'function' ? channel.permissionsFor(channel.client?.user) : null;
+    if (!permissions) return '';
+    const missing = [
+      [PermissionFlagsBits.ManageMessages, '메시지 관리(일반 메시지 자동 삭제)'],
+      [PermissionFlagsBits.PinMessages, '메시지 고정(소식판 고정)'],
+    ].filter(([flag]) => !permissions.has(flag)).map(([, name]) => name);
+    return missing.length ? `\n⚠️ 봇에 이 채널의 ${missing.join(', ')} 권한이 없어요. 서버 관리자가 아래 **봇 권한 승인하기** 버튼을 눌러 승인해 주세요.` : '';
+  }
+
+  // 봇이 필요한 권한을 요청하는 승인 링크 버튼입니다. ID가 올바르지 않으면 버튼을 생략합니다.
+  function approvalButtons(interaction) {
+    try {
+      return [new ActionRowBuilder().addComponents(new ButtonBuilder()
+        .setLabel('봇 권한 승인하기')
+        .setStyle(ButtonStyle.Link)
+        .setURL(inviteUrl(interaction.applicationId, interaction.guildId)))];
+    } catch {
+      return [];
+    }
   }
 
   // 주기적 갱신은 이미 있는 소식판만 수정하고 새 메시지를 보내지 않습니다.
@@ -122,16 +146,25 @@ function createInteractionHandler(characterGroups, options = {}) {
     }
   }
 
-  async function boardNote(channel) {
+  // 소식판 처리 결과 문구와, 권한 문제가 있으면 승인 버튼을 돌려줍니다.
+  async function boardNote(interaction, channel) {
     try {
       const result = await refreshNewsBoard(channel);
-      if (!result.created) return '\n채널 상단 소식판을 최신 내용으로 갱신했어요.';
-      return result.pinned
-        ? '\n채널 상단에 /업데이트 소식판을 올려 고정했어요.'
-        : '\n채널에 소식판을 올렸지만 고정하지 못했어요. 봇의 메시지 관리 권한을 확인해 주세요.';
+      const warning = permissionWarning(channel);
+      const components = warning || (result.created && !result.pinned) ? approvalButtons(interaction) : [];
+      if (!result.created) return { note: `\n채널 상단 소식판을 최신 내용으로 갱신했어요.${warning}`, components };
+      return {
+        note: result.pinned
+          ? `\n채널 상단에 /업데이트 소식판을 올려 고정했어요.${warning}`
+          : `\n채널에 소식판을 올렸지만 고정하지 못했어요.${warning || ' 서버 관리자가 아래 **봇 권한 승인하기** 버튼을 눌러 승인해 주세요.'}`,
+        components,
+      };
     } catch {
       logError('전용 채널 소식판을 올리지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
-      return '\n소식판을 올리지 못했어요. 봇의 메시지 보내기·메시지 기록 보기 권한을 확인한 뒤 채널에서 /업데이트를 실행해 주세요.';
+      return {
+        note: '\n소식판을 올리지 못했어요. 서버 관리자가 아래 **봇 권한 승인하기** 버튼을 눌러 승인한 뒤 채널에서 /업데이트를 실행해 주세요.',
+        components: approvalButtons(interaction),
+      };
     }
   }
 
@@ -164,17 +197,13 @@ function createInteractionHandler(characterGroups, options = {}) {
           const channels = await interaction.guild.channels.fetch();
           const existing = channels.find((channel) => channel && channel.type === ChannelType.GuildText && channel.name === channelName);
           if (existing) {
-            const note = await boardNote(existing);
-            await interaction.editReply({ content: `이미 전용 채널이 있어요: <#${existing.id}>${note}` });
+            const { note, components } = await boardNote(interaction, existing);
+            await interaction.editReply({ content: `이미 전용 채널이 있어요: <#${existing.id}>${note}`, components });
             return;
           }
           const me = await interaction.guild.members.fetchMe();
           if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
-            const authorization = inviteUrl(interaction.applicationId, interaction.guildId);
-            const components = [new ActionRowBuilder().addComponents(new ButtonBuilder()
-              .setLabel('봇 권한 승인하기')
-              .setStyle(ButtonStyle.Link)
-              .setURL(authorization))];
+            const components = approvalButtons(interaction);
             await interaction.editReply({
               content: '봇에 **채널 관리** 권한이 필요해요. 서버 관리자가 아래 버튼에서 요청 권한을 확인하고 승인해 주세요. 승인 후 `/채널생성`을 다시 실행해 주세요.\n승인 후에도 작동하지 않으면 서버 설정 → 역할에서 봇 역할의 채널 관리 권한을 확인해 주세요.',
               components,
@@ -184,11 +213,11 @@ function createInteractionHandler(characterGroups, options = {}) {
           const channel = await interaction.guild.channels.create({
             name: channelName,
             type: ChannelType.GuildText,
-            topic: '제5인격 봇 소식 및 명령어 채널 · /업데이트로 나라별 소식 확인',
+            topic: '제5인격 봇 소식 및 명령어 채널 · /업데이트로 나라별 소식 확인 · 이 채널에 쓴 글은 5초 뒤 자동 삭제',
             reason: '서버 관리자가 제5인격 봇 전용 채널 생성 요청',
           });
-          const note = await boardNote(channel);
-          await interaction.editReply({ content: `전용 채널을 만들었어요: <#${channel.id}>${note}` });
+          const { note, components } = await boardNote(interaction, channel);
+          await interaction.editReply({ content: `전용 채널을 만들었어요: <#${channel.id}>${note}`, components });
         } catch {
           if (!interaction.deferred && !interaction.replied) throw new Error('채널 생성 응답을 시작하지 못했습니다.');
           await interaction.editReply({ content: '채널을 만들지 못했어요. 봇의 채널 관리 권한과 서버 채널 개수를 확인한 뒤 다시 시도해 주세요.' });
@@ -203,10 +232,25 @@ function createInteractionHandler(characterGroups, options = {}) {
           await interaction.deferReply({ flags: MessageFlags.Ephemeral });
           const result = await refreshNewsBoard(interaction.channel, { language: 'kr' });
           const link = result.message?.url ? ` ${result.message.url}` : '';
+          const warning = permissionWarning(interaction.channel);
+          const pinNote = result.created && !result.pinned ? `\n소식판을 고정하지 못했어요.${warning ? '' : ' 서버 관리자가 아래 **봇 권한 승인하기** 버튼을 눌러 승인해 주세요.'}` : '';
+          const willDelete = !warning && !pinNote;
+          const deleteNote = willDelete ? '\n이 메시지는 5초 뒤 사라져요.' : '';
           const content = !result.created
-            ? `채널 상단 소식판을 최신 내용으로 갱신했어요.${link}`
-            : `채널 상단에 소식판을 올렸어요.${link}${result.pinned ? '' : '\n봇의 메시지 관리 권한이 없어 고정하지 못했어요.'}`;
-          await interaction.editReply({ content });
+            ? `채널 상단 소식판을 최신 내용으로 갱신했어요.${link}${warning}${deleteNote}`
+            : `채널 상단에 소식판을 올렸어요.${link}${pinNote}${warning}${deleteNote}`;
+          const components = warning || pinNote ? approvalButtons(interaction) : [];
+          await interaction.editReply({ content, components });
+          // 권한 경고가 없으면 안내는 잠시 뒤 지워 채널 화면을 깔끔하게 유지합니다.
+          if (willDelete) {
+            schedule(async () => {
+              try {
+                await interaction.deleteReply();
+              } catch {
+                // 이미 닫힌 개인 응답은 지울 필요가 없습니다.
+              }
+            }, UPDATE_NOTICE_DELETE_MS);
+          }
           return;
         }
         await interaction.deferReply();
@@ -318,4 +362,4 @@ function createInteractionHandler(characterGroups, options = {}) {
   return handleInteraction;
 }
 
-module.exports = { RANDOM_COMPACT_DELAY_MS, characterEmojis, createInteractionHandler, validateCharacterGroups };
+module.exports = { RANDOM_COMPACT_DELAY_MS, UPDATE_NOTICE_DELETE_MS, characterEmojis, createInteractionHandler, validateCharacterGroups };

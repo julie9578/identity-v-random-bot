@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { MessageFlags, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
-const { RANDOM_COMPACT_DELAY_MS, createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
+const { RANDOM_COMPACT_DELAY_MS, UPDATE_NOTICE_DELETE_MS, createInteractionHandler, validateCharacterGroups } = require('../src/interactions');
 const { registerCommands } = require('../src/register-commands');
 const { createCachedXPostsFetcher } = require('../src/updates');
 const { cacheName, characterImage } = require('../src/character-images');
@@ -212,7 +212,8 @@ async function main() {
   // 전용 채널 상단 소식판
   const boardFetches = [];
   const boardErrors = [];
-  const boardHandler = createInteractionHandler(groups, { logError: (message) => boardErrors.push(message), fetchUpdate: async (_fetch, _now, language) => {
+  const boardTimers = [];
+  const boardHandler = createInteractionHandler(groups, { schedule: (callback, delay) => boardTimers.push({ callback, delay }), logError: (message) => boardErrors.push(message), fetchUpdate: async (_fetch, _now, language) => {
     boardFetches.push(language);
     return [{ date: '2026년 11월 28일', text: `${language} original`, summary: `${language} summary`, media: [], source: 'https://x.com/test/status/1' }];
   } });
@@ -225,13 +226,16 @@ async function main() {
     components: [{ components: ['kr', 'jp', 'en', 'emma'].map((code) => ({ customId: `news:${code}`, disabled: code === selected })) }],
     async edit(payload) { this.edits.push(payload); return this; },
   });
-  const makeBoardChannel = ({ pins = [], first = null, pinFails = false, embedLinks = true } = {}) => {
+  const makeBoardChannel = ({ pins = [], first = null, pinFails = false, embedLinks = true, manage = true } = {}) => {
     const channel = {
       id: 'c', type: 0, name: '제5인격-봇',
       client: { user: { id: 'bot' } },
       sent: [],
       pinnedReasons: [],
-      permissionsFor: () => new PermissionsBitField(embedLinks ? [PermissionFlagsBits.EmbedLinks] : []),
+      permissionsFor: () => new PermissionsBitField([
+        ...(embedLinks ? [PermissionFlagsBits.EmbedLinks] : []),
+        ...(manage ? [PermissionFlagsBits.ManageMessages, PermissionFlagsBits.PinMessages] : []),
+      ]),
       messages: {
         fetchPins: async () => ({ items: pins.map((message) => ({ message })) }),
         fetch: async (options) => { channel.fetchOptions = options; return new Map(first ? [[first.id, first]] : []); },
@@ -247,6 +251,7 @@ async function main() {
   };
   const makeCreateBoardInteraction = (newChannel, existing = null) => {
     const interaction = makeChannelInteraction({ existing });
+    interaction.applicationId = '12345678901234567';
     interaction.guild.channels.create = async (options) => { interaction.calls.push(['create', options]); return newChannel; };
     return interaction;
   };
@@ -259,14 +264,25 @@ async function main() {
   assert.equal(freshChannel.pinnedReasons.length, 1, 'board must be pinned');
   assert.deepEqual(freshChannel.fetchOptions, { after: '0', limit: 1 }, 'board lookup must check the oldest message');
   assert.match(createBoard.calls.at(-1)[1].content, /c>[\s\S]*소식판을 올려 고정/);
+  assert.equal(createBoard.calls.at(-1)[1].content.includes('⚠️'), false, 'no warning when permissions are present');
 
-  const noPinChannel = makeBoardChannel({ pinFails: true, embedLinks: false });
+  const noPinChannel = makeBoardChannel({ pinFails: true, embedLinks: false, manage: false });
   const noPin = makeCreateBoardInteraction(noPinChannel);
   await boardHandler(noPin);
   assert.equal(noPinChannel.sent.length, 1);
   assert.deepEqual(noPinChannel.sent[0].payload.embeds, [], 'board must use text without embed permission');
   assert.match(noPinChannel.sent[0].payload.content, /kr summary/);
   assert.match(noPin.calls.at(-1)[1].content, /고정하지 못했어요/);
+  assert.match(noPin.calls.at(-1)[1].content, /메시지 관리[\s\S]*메시지 고정[\s\S]*권한이 없어요/, 'missing permissions must be explained');
+  const noPinButton = noPin.calls.at(-1)[1].components[0].components[0].data;
+  assert.equal(noPinButton.label, '봇 권한 승인하기', 'missing permissions must offer the approval button');
+  const approval = new URL(noPinButton.url);
+  const requested = BigInt(approval.searchParams.get('permissions'));
+  for (const flag of [PermissionFlagsBits.ManageMessages, PermissionFlagsBits.PinMessages, PermissionFlagsBits.ReadMessageHistory]) {
+    assert.equal(requested & flag, flag, 'approval link must request board and cleanup permissions');
+  }
+  assert.equal(approval.searchParams.get('guild_id'), '98765432109876543');
+  assert.deepEqual(createBoard.calls.at(-1)[1].components, [], 'no approval button when permissions are present');
 
   const pinnedJapanese = boardMessage('jp');
   const existingChannel = makeBoardChannel({ pins: [pinnedJapanese] });
@@ -285,12 +301,34 @@ async function main() {
   firstBoard.pinned = false;
   dedicatedUpdate.channel = makeBoardChannel({ first: firstBoard });
   dedicatedUpdate.deferReply = async function deferReply(options) { this.calls.push(['defer', options]); this.deferred = true; };
+  dedicatedUpdate.deleteReply = async function deleteReply() { this.calls.push(['delete']); };
+  boardTimers.length = 0;
   await boardHandler(dedicatedUpdate);
   assert.equal(dedicatedUpdate.calls[0][1].flags, MessageFlags.Ephemeral, 'dedicated channel update reply must be private');
   assert.equal(dedicatedUpdate.channel.sent.length, 0);
   assert.equal(firstBoard.edits.length, 1, 'first bot board message must be refreshed');
   assert.match(firstBoard.edits[0].embeds[0].data.description, /kr summary/, '/업데이트 must switch the board to Korean');
   assert.match(dedicatedUpdate.calls[1][1].content, /갱신했어요.*board-en/);
+  assert.match(dedicatedUpdate.calls[1][1].content, /5초 뒤 사라져요/, 'update notice must mention auto deletion');
+  assert.equal(boardTimers.length, 1, 'update notice must be scheduled for deletion');
+  assert.equal(boardTimers[0].delay, UPDATE_NOTICE_DELETE_MS);
+  assert.equal(UPDATE_NOTICE_DELETE_MS, 5000);
+  await boardTimers[0].callback();
+  assert.deepEqual(dedicatedUpdate.calls.at(-1), ['delete'], 'update notice must be deleted after the delay');
+
+  const warnedUpdate = mockInteraction('캐릭터', 'survivor');
+  warnedUpdate.commandName = '업데이트';
+  warnedUpdate.inGuild = () => true;
+  warnedUpdate.applicationId = '12345678901234567';
+  warnedUpdate.guildId = '98765432109876543';
+  warnedUpdate.channel = makeBoardChannel({ first: boardMessage('kr'), manage: false });
+  boardTimers.length = 0;
+  await boardHandler(warnedUpdate);
+  assert.match(warnedUpdate.calls.at(-1)[1].content, /⚠️[\s\S]*메시지 관리/);
+  assert.equal(warnedUpdate.calls.at(-1)[1].components[0].components[0].data.label, '봇 권한 승인하기');
+  assert.deepEqual(dedicatedUpdate.calls[1][1].components, [], 'successful updates must not show the approval button');
+  assert.equal(boardTimers.length, 0, 'permission warnings must stay visible');
+  assert.doesNotMatch(warnedUpdate.calls.at(-1)[1].content, /5초 뒤 사라져요/, 'persistent warnings must not claim deletion');
 
   const strangerFirst = boardMessage('kr', 'someone-else');
   const strangerChannel = makeBoardChannel({ first: strangerFirst });

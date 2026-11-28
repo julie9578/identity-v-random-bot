@@ -247,7 +247,7 @@ check('global command registration and invite URL', () => {
   assert(registrationConfig(['--guild'], { DISCORD_TOKEN: 'token', CLIENT_ID: '12345678901234567', GUILD_ID: '98765432109876543' }).global === false, 'guild registration mode missing');
   const invite = new URL(inviteUrl('12345678901234567'));
   assert(invite.searchParams.get('scope') === 'bot applications.commands', 'invite scopes missing');
-  assert(invite.searchParams.get('permissions') === '125968', 'invite permissions mismatch');
+  assert(invite.searchParams.get('permissions') === '2251799813811216', 'invite permissions mismatch');
   const guildInvite = new URL(inviteUrl('12345678901234567', '98765432109876543'));
   assert(guildInvite.searchParams.get('disable_guild_select') === 'true' && guildInvite.searchParams.get('guild_id') === '98765432109876543', 'guild invite settings missing');
 });
