@@ -175,7 +175,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/updates.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -211,12 +211,17 @@ check('update parsing', () => {
   const englishEvent = formatNotice('Event starts. Free costume. Reward available. More details.', 'en');
   assert(englishEvent.summary.split('\n').length === 3 && englishEvent.summary.includes('이벤트'), 'English event must use three lines');
   const japaneseWrapped = formatNotice('演繹の星に見事輝いた\nエルナンドさんのSSR衣装を公開！\n\n勇士としての装いに\nムレータがかっこいい…！\n\n12月3日が待ちきれないの！', 'jp');
-  assert(japaneseWrapped.summary === '演繹の星に見事輝いたエルナンドさんのSSR스킨を공개！\n勇士としての装いにムレータがかっこいい…！\n12월 3일が待ちきれないの！', 'Japanese wrapped lines must join without spaces and split into sentences');
+  assert(japaneseWrapped.summary === '추리의 별에 훌륭하게 빛난 エルナンド 씨의 SSR 스킨을 공개!\n용사로서의 차림에 ムレータ가 멋있어…！\n12월 3일이 기다릴 수 없어!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
   const japaneseParagraphs = formatNotice('11月27日は狂眼\nバルクの記念日\n\n舞台、人間、物語\nすべては基盤の上で踊らされている。', 'jp');
-  assert(japaneseParagraphs.summary === '11월 27일は狂眼バルクの기념일\n舞台、人間、物語すべては基盤の上で踊らされている。', 'Japanese blank lines must separate sentences');
+  assert(japaneseParagraphs.summary === '11월 27일은 광기의 눈 バルク의 기념일\n무대, 인간, 이야기 모든 것은 기반의 上で踊らされている。', 'Japanese blank lines must separate sentences');
+  assert(formatNotice('イベント開催。衣装登場。報酬入手。詳細です。', 'jp').summary === '이벤트 개최.\n스킨 등장.\n보상 획득.', 'Japanese sentences without spaces must split after translated punctuation');
+  assert(formatNotice('庭師のアイドルシリーズ衣装を入手できる！', 'jp').summary === '정원사의 아이돌 시리즈 스킨을 획득할 수 있습니다!', 'Japanese character names, verb endings and particles must be translated');
+  assert(formatNotice('エマがログインした。', 'jp').summary === 'エマ가 로그인했습니다.', 'particles after katakana names must be translated');
   const englishGreeting = formatNotice('Dear Visitors,\nMatador\'s Costume is here!~ Don\'t miss its arrival on December 3! Log in for events.', 'en');
-  assert(englishGreeting.summary === 'Matador\'s 스킨 등장!~\nDon\'t miss its arrival on 12월 3일!\n로그인 for 이벤트.', 'English greeting must be removed and all months translated');
-  assert(formatNotice('Starts Sept. 5th and Jan 12.', 'en').summary === 'Starts 9월 5일 and 1월 12일.', 'English month abbreviations must be translated');
+  assert(englishGreeting.summary === '투우사의 스킨 등장!~\n12월 3일 출시를 놓치지 마세요!\n로그인 for 이벤트.', 'English greeting must be removed and names, phrases and months translated');
+  assert(formatNotice('ONCE Series Costume for The Mind\'s Eye will be available on December 3, don\'t forget to log in and get it!', 'en').summary === '맹인의 ONCE 시리즈 스킨 12월 3일부터 이용 가능합니다, 잊지 말고 로그인해서 받아 가세요!', 'English costume announcements must be rearranged');
+  assert(formatNotice('The forward pass. A patient visitor.', 'en').summary === 'The forward pass.\nA patient visitor.', 'lowercase common words must not be treated as character names');
+  assert(formatNotice('Starts Sept. 5th and Jan 12.', 'en').summary === '시작 9월 5일 and 1월 12일.', 'English month abbreviations must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');

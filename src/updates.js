@@ -5,7 +5,7 @@ const X_PROFILES = {
 };
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const X_CACHE_TTL_MS = 60 * 60 * 1000;
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const { MONTHS: months, TRANSLATION_RULES } = require('./translations');
 
 function rewriteNoticeSentence(sentence) {
   return sentence
@@ -28,10 +28,12 @@ function isMaintenancePost(text) {
 
 function splitSentences(text, language = 'kr') {
   if (language === 'jp') {
-    // Japanese posts wrap lines without spaces: join wrapped lines directly and treat blank lines as sentence boundaries.
+    // 일본어 글은 띄어쓰기 없이 줄을 바꾸므로 그대로 이어 붙이고, 번역된 한국어·영문이 맞닿는 곳만 띄웁니다.
+    const needsSpace = (left, right) => /[가-힣A-Za-z0-9]/.test(left.slice(-1)) || /[가-힣A-Za-z0-9]/.test(right[0]);
     return text.split(/\n\s*\n/)
-      .map((paragraph) => paragraph.split('\n').map((line) => line.trim()).join(''))
-      .flatMap((paragraph) => paragraph.split(/(?<=[。！？!?♪…〜~])(?![。！？!?♪…〜~」』）)])/));
+      .map((paragraph) => paragraph.split('\n').map((line) => line.trim()).filter(Boolean)
+        .reduce((joined, line) => (joined && needsSpace(joined, line) ? `${joined} ${line}` : `${joined}${line}`), ''))
+      .flatMap((paragraph) => paragraph.split(/(?<=[。！？!?♪…〜~])(?![。！？!?♪…〜~」』）)])|(?<=\.)\s+/));
   }
   return text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?。！？~])\s+/);
 }
@@ -72,34 +74,6 @@ function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3, languag
   }
   return lines.slice(0, maxLines).join('\n');
 }
-
-const MONTH_PATTERN = new RegExp(`\\b(${months.map((month) => `${month}|${month.slice(0, 3)}`).join('|')}|Sept)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'gi');
-
-function englishMonthNumber(name) {
-  return months.findIndex((month) => month.slice(0, 3).toLowerCase() === name.slice(0, 3).toLowerCase()) + 1;
-}
-
-const TRANSLATION_RULES = {
-  en: [
-    [/^\s*(?:Dear|Hello|Hi)\s+Visitors\s*[,!.]?\s*/i, ''],
-    [MONTH_PATTERN, (_, month, day) => `${englishMonthNumber(month)}월 ${Number(day)}일`],
-    [/\bmaintenance\b/gi, '점검'], [/\bpatch notes?\b/gi, '패치 노트'], [/\bupdates?\b/gi, '업데이트'],
-    [/\bevents?\b/gi, '이벤트'], [/\b(?:crossover|collaboration|collab)s?\b/gi, '컬래버레이션'],
-    [/\bcostumes?\b/gi, '스킨'], [/\brewards?\b/gi, '보상'],
-    [/\bin[- ]game\b/gi, '게임 내'], [/\bavailable\b/gi, '이용 가능'],
-    [/\bfree(?:ly)?\b/gi, '무료'], [/\bcoming soon\b/gi, '곧 출시'],
-    [/\blog[- ]?in\b/gi, '로그인'], [/\b(?:is|are) here\b/gi, '등장'],
-  ],
-  jp: [
-    [/(\d{1,2})月(\d{1,2})日/g, '$1월 $2일'],
-    [/メンテナンス/g, '점검'], [/アップデート/g, '업데이트'], [/お知らせ/g, '안내'],
-    [/イベント/g, '이벤트'], [/コラボ/g, '컬래버레이션'],
-    [/新衣装/g, '신규 스킨'], [/衣装/g, '스킨'], [/報酬/g, '보상'], [/ゲーム内/g, '게임 내'],
-    [/無料で/g, '무료로 '], [/無料/g, '무료'], [/登場/g, '등장'], [/開催/g, '개최'], [/公開/g, '공개'],
-    [/ログイン/g, '로그인'], [/入手/g, '획득'], [/記念日/g, '기념일'], [/詳細/g, '상세 내용'],
-    [/開発チーム/g, '개발팀'], [/期間限定/g, '기간 한정'], [/お楽しみに/g, '기대해 주세요'],
-  ],
-};
 
 function translateNotice(text, language) {
   const rules = TRANSLATION_RULES[language];
