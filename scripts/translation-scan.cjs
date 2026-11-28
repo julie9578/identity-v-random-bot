@@ -138,6 +138,8 @@ function appendArchive(file, records) {
   const added = [];
   for (const record of records) {
     if (!record?.id || !record.account || !record.text || known.has(record.id)) continue;
+    // 한국어 화면의 X가 외국어 게시글을 자동 번역해 보여 주는 경우가 있어, 한글 위주의 글은 원문이 아니므로 누적하지 않습니다.
+    if ((record.text.match(/[가-힣]/g) || []).length / Math.max(1, record.text.replace(/\s/g, '').length) > 0.3) continue;
     known.add(record.id);
     added.push({ account: record.account, id: record.id, source: record.source, createdAt: record.createdAt, text: record.text });
   }
