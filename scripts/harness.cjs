@@ -246,6 +246,11 @@ check('update parsing', () => {
   assert(findGaps('新しい謎のキャラ「ゼノン」が登場！', 'jp').residual.includes('ゼノン'), 'untranslated katakana names must be reported');
   assert(findGaps('Dear Visitors, Matador is here!', 'en').residual.length === 0, 'translated English names must not be reported');
   assert(findGaps('Meet Zephyrus at Darkwoods!', 'en').residual.join(',') === 'Zephyrus,Darkwoods', 'untranslated English terms must be reported');
+  assert(formatNotice('今からロメロさんと\nかけっこしてくるの！', 'jp').summary === '지금부터 ロメロ 씨와 달리기하고 올게!', 'Japanese かけっこしてくる must read as running and coming back');
+  assert(formatNotice('繊細なモチーフや輝きを\nぜひ間近でご覧くださいなの✨', 'jp').summary === '섬세한 모티프나 반짝임을 꼭 가까이서 살펴봐 주세요✨', 'Japanese ご覧ください must not be split by the generic ください rule');
+  assert(formatNotice('ウェンディーズ・ファーストキッチンコラボ', 'jp').summary === '웬디스 퍼스트키친 컬래버레이션', 'Wendy\'s First Kitchen must use the Korean brand transliteration');
+  assert(formatNotice('▼お迎え', 'jp').summary === '▼ 맞이하기', 'Japanese お迎え link label must be translated');
+  assert(findGaps('Here\'s a preview of The Mind\'s Eye\'s new ONCE Series Costume! PerVade.Emma is here!', 'en').residual.length === 0, 'brand names that stay in Latin letters must not be reported');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
