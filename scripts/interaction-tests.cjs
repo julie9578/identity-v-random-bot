@@ -223,9 +223,9 @@ async function main() {
   const emojiHandler = createInteractionHandler(emojiGroups, { random: () => 0, logError: silent, schedule: (callback, delay) => compactTimers.push({ callback, delay }) });
   const emojiCharacter = mockInteraction('캐릭터', 'survivor');
   await emojiHandler(emojiCharacter);
-  assert.equal(emojiCharacter.calls[1][1].embeds[0].data.description.includes('🩺'), false, 'initial response must not be changed');
+  assert.equal(emojiCharacter.calls[1][1].embeds[0].data.description.includes('💉'), false, 'initial response must not be changed');
   await compactTimers.at(-1).callback();
-  assert.equal(emojiCharacter.calls.at(-1)[1].content, '🎲 생존자 캐릭터: 의사 🩺');
+  assert.equal(emojiCharacter.calls.at(-1)[1].content, '🎲 생존자 캐릭터: 의사 💉');
   const emojiHunter = mockInteraction('캐릭터', 'hunter');
   await emojiHandler(emojiHunter);
   await compactTimers.at(-1).callback();
@@ -234,6 +234,7 @@ async function main() {
   for (const [name, emoji] of Object.entries({
     '타자': '🏏', '탈출 마스터': '💨', '환등사': '🎞️', '신동': '🐹',
     '노란 옷의 왕': '🐙', '수위 26호': '🤖', '나이트 워치': '🌬️', '파이라이트': '⛏️',
+    '의사': '💉', '탐사원': '🧲', '환자': '🪝', '도둑': '🔦', '마음의 짐승': '🐺',
   })) assert.equal(characterEmojis.get(name), emoji, `${name} emoji mismatch`);
   const dedicatedPersona = mockInteraction('인격', 'hunter');
   dedicatedPersona.channel = { type: 0, name: '제5인격-봇' };
