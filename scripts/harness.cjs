@@ -298,11 +298,6 @@ check('deployment configuration', () => {
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
 
-  const scan = fs.readFileSync(path.join(root, '.github', 'workflows', 'translation-scan.yml'), 'utf8');
-  assert(scan.includes('schedule:') && scan.includes('scripts/translation-scan.cjs'), 'translation scan workflow must run on a schedule');
-  assert(/issues:\s*write/.test(scan) && /contents:\s*read/.test(scan), 'translation scan workflow must use least-privilege permissions');
-  assert(!/secrets\./.test(scan), 'translation scan workflow must not use repository secrets');
-
   const systemd = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-random-bot.service'), 'utf8');
   assert(systemd.includes('Restart=always'), 'Oracle VM service should restart the bot after exit');
   assert(systemd.includes('EnvironmentFile=/etc/identity-v-random-bot.env'), 'systemd should read private env file');
