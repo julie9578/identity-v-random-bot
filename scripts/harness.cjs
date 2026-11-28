@@ -317,6 +317,12 @@ check('update parsing', () => {
   assert(findGaps("Meet SRE's RICHARD. Step into the world of Roy Kafe!", 'en').residual.length === 0, 'possessives of allowed names and ordinary words must not be reported');
   assert(findGaps('Welcome to Bane\'s Woodlands and the Eternal Garden', 'en').residual.length > 0, 'unknown location names must still be reported');
   assert(formatNotice('Happy Halloween~ Trick or Treat!', 'en').summary.includes('트릭 오어 트릿'), 'Trick or Treat must be translated');
+  // 이슈 #32, #33: 완료율 목표 1차 반복(일반 어휘 추가와 후속 정리)
+  assert(formatNotice('綿菓子みたいに可愛い雲が飛ぶの', 'jp').summary.startsWith('솜사탕처럼 귀여운 구름이'), 'みたいに must read as 처럼 and 綿菓子 as 솜사탕');
+  assert(formatNotice('商用利用はご遠慮下さいなの', 'jp').summary === '상업적 이용은 자제해 주세요', 'ご遠慮下さい must be 자제해 주세요');
+  assert(formatNotice('11/19に始まる。80/130回で、2つのSSR衣装', 'jp').summary === '11월 19일에 시작되는.\n80/130회로, 2개의 SSR 스킨', 'slash dates, counters 回 and つ must be translated');
+  assert(formatNotice('「アンデッド」と気象学者のレディ・ファウロ', 'jp').summary === '「언데드」와 기상학자의 파로 부인', 'a particle と after a quote and レディ・ファウロ must be translated');
+  assert(formatNotice('ランク秘宝と質問、危険な秘密', 'jp').summary.startsWith('랭크 보물과 질문, 위험'), 'general vocabulary from the first coverage round must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
