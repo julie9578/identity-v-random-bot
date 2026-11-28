@@ -130,6 +130,7 @@ async function main() {
   const detailed = mockInteraction('캐릭터', 'survivor');
   detailed.commandName = '업데이트';
   await detailedHandler(detailed);
+  assert.match(detailed.calls[1][1].content, /공식 한국어 X 계정 🇰🇷$/, 'Korean news heading must end with the Korean flag');
   assert.match(detailed.calls[1][1].embeds[0].data.description, /kr summary/);
   assert.equal(detailed.calls[1][1].components[0].components.length, 4);
   const button = mockInteraction('캐릭터', 'survivor');
@@ -139,6 +140,7 @@ async function main() {
   button.guildId = 'test-guild';
   button.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
   await detailedHandler(button);
+  assert.match(button.calls[1][1].content, /\(일부 원문 포함\) 🇯🇵$/, 'Japanese news heading must end with the Japanese flag');
   assert.match(button.calls[1][1].embeds[0].data.description, /jp detailed original/);
   assert.deepEqual(detailedFetches, ['kr', 'jp']);
   const english = mockInteraction('캐릭터', 'survivor');
@@ -147,6 +149,7 @@ async function main() {
   english.customId = 'news:en';
   english.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
   await detailedHandler(english);
+  assert.match(english.calls[1][1].content, /\(일부 원문 포함\) 🇺🇸$/, 'English news heading must end with the US flag');
   assert.match(english.calls[1][1].embeds[0].data.description, /en detailed original/);
   const emma = mockInteraction('캐릭터', 'survivor');
   emma.isChatInputCommand = () => false;
@@ -157,6 +160,7 @@ async function main() {
   assert.equal(detailedFetches.at(-1), 'emma');
   assert.match(emma.calls[1][1].content, /엠마 소식/);
   assert.match(emma.calls[1][1].content, /부분 번역/);
+  assert.match(emma.calls[1][1].content, /\(일부 원문 포함\) 🌱$/, 'Emma news heading must end with the gardener sprout emoji');
   const unknown = mockInteraction('캐릭터', 'survivor');
   unknown.isChatInputCommand = () => false;
   unknown.isButton = () => true;

@@ -54,7 +54,7 @@ function createInteractionHandler(characterGroups, options = {}) {
     const profile = X_PROFILES[language];
     const translation = profileTranslation(language);
     const excerpt = (update) => translation === 'kr' ? update.summary : formatNotice(update.text || update.summary, translation).summary;
-    const heading = `📢 제5인격 최신 소식 · ${profile.title || `공식 ${profile.label} X 계정`}${translation === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}`;
+    const heading = `📢 제5인격 최신 소식 · ${profile.title || `공식 ${profile.label} X 계정`}${translation === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}${profile.emoji ? ` ${profile.emoji}` : ''}`;
     const text = `${heading}\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
     const components = buttons(language);
     const plain = { content: text, embeds: [], components, allowedMentions: { parse: [] } };
