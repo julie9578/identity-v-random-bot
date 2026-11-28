@@ -210,6 +210,14 @@ check('update parsing', () => {
   assert(englishMaintenance.summary.split('\n').length === 2 && englishMaintenance.summary.includes('점검'), 'English maintenance must use two lines');
   const englishEvent = formatNotice('Event starts. Free costume. Reward available. More details.', 'en');
   assert(englishEvent.summary.split('\n').length === 3 && englishEvent.summary.includes('이벤트'), 'English event must use three lines');
+  const japaneseWrapped = formatNotice('演繹の星に見事輝いた\nエルナンドさんのSSR衣装を公開！\n\n勇士としての装いに\nムレータがかっこいい…！\n\n12月3日が待ちきれないの！', 'jp');
+  assert(japaneseWrapped.summary === '演繹の星に見事輝いたエルナンドさんのSSR스킨を공개！\n勇士としての装いにムレータがかっこいい…！\n12월 3일が待ちきれないの！', 'Japanese wrapped lines must join without spaces and split into sentences');
+  const japaneseParagraphs = formatNotice('11月27日は狂眼\nバルクの記念日\n\n舞台、人間、物語\nすべては基盤の上で踊らされている。', 'jp');
+  assert(japaneseParagraphs.summary === '11월 27일は狂眼バルクの기념일\n舞台、人間、物語すべては基盤の上で踊らされている。', 'Japanese blank lines must separate sentences');
+  const englishGreeting = formatNotice('Dear Visitors,\nMatador\'s Costume is here!~ Don\'t miss its arrival on December 3! Log in for events.', 'en');
+  assert(englishGreeting.summary === 'Matador\'s 스킨 등장!~\nDon\'t miss its arrival on 12월 3일!\n로그인 for 이벤트.', 'English greeting must be removed and all months translated');
+  assert(formatNotice('Starts Sept. 5th and Jan 12.', 'en').summary === 'Starts 9월 5일 and 1월 12일.', 'English month abbreviations must be translated');
+  assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
   assert(summarizePost('방문객님 안녕하신가~\n11월 19일 09시부터 업데이트가 시작된다네~') === '11월 19일 09시부터 업데이트가 시작됩니다.', 'maintenance greeting and ending should be rewritten');

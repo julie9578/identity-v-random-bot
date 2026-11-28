@@ -26,9 +26,18 @@ function isMaintenancePost(text) {
   return /점검|업데이트|패치|서버\s*(?:정비|보수)|メンテナンス|定期点検|アップデート|修正パッチ|\bmaintenance\b|\bserver\s*(?:downtime|repair)\b|\bpatch\s*notes?\b|\bupdate\s*(?:notes?|maintenance)\b/i.test(text);
 }
 
-function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3) {
-  const sentences = text.replace(/\s+/g, ' ').trim()
-    .split(/(?<=[.!?。！？~])\s+/)
+function splitSentences(text, language = 'kr') {
+  if (language === 'jp') {
+    // Japanese posts wrap lines without spaces: join wrapped lines directly and treat blank lines as sentence boundaries.
+    return text.split(/\n\s*\n/)
+      .map((paragraph) => paragraph.split('\n').map((line) => line.trim()).join(''))
+      .flatMap((paragraph) => paragraph.split(/(?<=[。！？!?♪…〜~])(?![。！？!?♪…〜~」』）)])/));
+  }
+  return text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?。！？~])\s+/);
+}
+
+function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3, language = 'kr') {
+  const sentences = splitSentences(text, language)
     .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
     .filter((sentence) => sentence && !/^방문객(?:님|\s*여러분)[!,.，\s]*안녕하신가[~.!?。！？]*$/.test(sentence))
     .map(rewriteNoticeSentence);
@@ -64,33 +73,46 @@ function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3) {
   return lines.slice(0, maxLines).join('\n');
 }
 
-function translateNotice(text, language) {
-  if (language === 'kr') return { text, partial: false };
-  const rules = language === 'en' ? [
-    [/\bDear Visitors[,!]?\s*/gi, '방문객 여러분, '],
-    [/\bmaintenance\b/gi, '점검'], [/\bpatch notes?\b/gi, '패치 안내'],
-    [/\bevent\b/gi, '이벤트'], [/\bcrossover\b/gi, '컬래버레이션'],
+const MONTH_PATTERN = new RegExp(`\\b(${months.map((month) => `${month}|${month.slice(0, 3)}`).join('|')}|Sept)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'gi');
+
+function englishMonthNumber(name) {
+  return months.findIndex((month) => month.slice(0, 3).toLowerCase() === name.slice(0, 3).toLowerCase()) + 1;
+}
+
+const TRANSLATION_RULES = {
+  en: [
+    [/^\s*(?:Dear|Hello|Hi)\s+Visitors\s*[,!.]?\s*/i, ''],
+    [MONTH_PATTERN, (_, month, day) => `${englishMonthNumber(month)}월 ${Number(day)}일`],
+    [/\bmaintenance\b/gi, '점검'], [/\bpatch notes?\b/gi, '패치 노트'], [/\bupdates?\b/gi, '업데이트'],
+    [/\bevents?\b/gi, '이벤트'], [/\b(?:crossover|collaboration|collab)s?\b/gi, '컬래버레이션'],
     [/\bcostumes?\b/gi, '스킨'], [/\brewards?\b/gi, '보상'],
     [/\bin[- ]game\b/gi, '게임 내'], [/\bavailable\b/gi, '이용 가능'],
     [/\bfree(?:ly)?\b/gi, '무료'], [/\bcoming soon\b/gi, '곧 출시'],
-    [/\bNov(?:ember)?\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi, '11월 $1일'],
-  ] : [
-    [/メンテナンス/g, '점검'], [/アップデート/g, '업데이트'],
-    [/イベント/g, '이벤트'], [/コラボ/g, '컬래버레이션'],
-    [/衣装/g, '스킨'], [/報酬/g, '보상'], [/ゲーム内/g, '게임 내'],
-    [/無料で/g, '무료로 '], [/登場/g, '등장'], [/開催/g, '개최'],
-    [/ログイン/g, '로그인'], [/入手/g, '획득'],
+    [/\blog[- ]?in\b/gi, '로그인'], [/\b(?:is|are) here\b/gi, '등장'],
+  ],
+  jp: [
     [/(\d{1,2})月(\d{1,2})日/g, '$1월 $2일'],
-  ];
+    [/メンテナンス/g, '점검'], [/アップデート/g, '업데이트'], [/お知らせ/g, '안내'],
+    [/イベント/g, '이벤트'], [/コラボ/g, '컬래버레이션'],
+    [/新衣装/g, '신규 스킨'], [/衣装/g, '스킨'], [/報酬/g, '보상'], [/ゲーム内/g, '게임 내'],
+    [/無料で/g, '무료로 '], [/無料/g, '무료'], [/登場/g, '등장'], [/開催/g, '개최'], [/公開/g, '공개'],
+    [/ログイン/g, '로그인'], [/入手/g, '획득'], [/記念日/g, '기념일'], [/詳細/g, '상세 내용'],
+    [/開発チーム/g, '개발팀'], [/期間限定/g, '기간 한정'], [/お楽しみに/g, '기대해 주세요'],
+  ],
+};
+
+function translateNotice(text, language) {
+  const rules = TRANSLATION_RULES[language];
+  if (!rules) return { text, partial: false };
   let translated = text;
   for (const [pattern, replacement] of rules) translated = translated.replace(pattern, replacement);
-  return { text: translated, partial: true };
+  return { text: translated.trim(), partial: true };
 }
 
 function formatNotice(text, language) {
   const lines = isMaintenancePost(text) ? 2 : 3;
   const translated = translateNotice(text, language);
-  return { summary: summarizePost(translated.text, lines), partial: translated.partial };
+  return { summary: summarizePost(translated.text, lines, language), partial: translated.partial };
 }
 
 function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr) {
