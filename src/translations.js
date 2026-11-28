@@ -184,7 +184,7 @@ const ENGLISH_RULES = [
   [/\b(?:is|are) here\b/gi, '등장'], [/\b(?:is|are) (?:now )?live\b/gi, '진행 중'],
   [/\b(?:is|are) waiting\b/gi, '기다리고 있어요'], [/\b(?:has|have) (?:started|begun)\b/gi, '시작되었습니다'],
   [/\bThank you for your understanding and support\b/gi, '이해와 협조에 감사드립니다'], [/\bWe've prepared\b/gi, '준비했어요:'], [/\bThank you\b/gi, '감사합니다'], [/\bTeam up with\b/gi, '함께하세요:'],
-  [/\bSeason (\d+)\b/g, '시즌 $1'], [/\blimited[- ]edition\b/gi, '한정판'], [/\blimited[- ]time\b/gi, '기간 한정'], [/\bin[- ]game\b/gi, '게임 내'],
+  [/\bTrick or Treat\b/gi, '트릭 오어 트릿'], [/\bSeason (\d+)\b/g, '시즌 $1'], [/\blimited[- ]edition\b/gi, '한정판'], [/\blimited[- ]time\b/gi, '기간 한정'], [/\bin[- ]game\b/gi, '게임 내'],
   [/\bDuring (?:the )?maintenance\b,?/gi, '점검 중에는'], [/\blast(?:s)? for (?:about|approximately) (\d+(?:\.\d+)?) hours?\b/gi, '약 $1시간 동안 진행됩니다'],
   [/\ball players will receive\b/gi, '모든 플레이어에게 지급됩니다:'],
   [/\bstart your next adventure together\b/gi, '다음 모험을 함께 시작해 보세요'], [/\bmuleta\b/gi, '물레타'], [/\bLogic Path\b/g, '추리의 길'],

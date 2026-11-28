@@ -18,7 +18,7 @@ const ACCOUNTS = ['jp', 'en', 'emma'];
 const POSTS_PER_ACCOUNT = 10;
 const ISSUE_LABEL = 'translation-gap';
 // 문장 첫머리에 오는 흔한 영어 단어는 용어가 아니므로 제외합니다.
-const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA', 'YouTube', 'TikTok', 'English', 'Identity V', 'After', 'Round', 'Draw', 'Winter', 'Season', 'Signature', 'EVERYTHING', 'Shanghai Film Infinity', 'Shanghai Animation Film Studio', 'Undead', 'RICHARD', 'Richard', 'SRE', 'DAY1', 'DAY2', 'Don’t']);
+const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA', 'YouTube', 'TikTok', 'English', 'Identity V', 'After', 'Round', 'Draw', 'Winter', 'Season', 'Signature', 'EVERYTHING', 'Shanghai Film Infinity', 'Shanghai Animation Film Studio', 'Undead', 'RICHARD', 'Richard', 'SRE', 'DAY1', 'DAY2', 'Don’t', 'Step', 'Queen', 'Classics', 'Roy', 'Kafe', 'Roy Kafe']);
 
 // 번역 후에도 남은 일본어 덩어리(가나·한자)와 영어 고유 용어를 돌려줍니다.
 function findGaps(text, language) {
@@ -32,12 +32,16 @@ function findGaps(text, language) {
     }
   } else {
     // 영어는 문장 대부분이 원문으로 남는 부분 번역이므로, 번역 규칙이 필요한 대문자 용어만 모읍니다.
-    for (const match of translated.matchAll(/\b[A-Z][A-Za-z0-9’']{3,}(?:\s+[A-Z][A-Za-z0-9’']{2,})*/g)) {
+    // 따옴표 안의 영문 제목은 한국어 게시글에서도 그대로 쓰이므로 점검에서 뺍니다.
+    const unquoted = translated.replace(/["“][^"”\n]{1,60}["”]/g, ' ');
+    for (const match of unquoted.matchAll(/\b[A-Z][A-Za-z0-9’']{3,}(?:\s+[A-Z][A-Za-z0-9’']{2,})*/g)) {
       let words = match[0].split(/\s+/);
       // 문장 첫 단어는 대문자라서 용어와 구별할 수 없으므로 뺍니다.
-      if (match.index === 0 || /[.!?…\n]\s*$/.test(translated.slice(0, match.index))) words = words.slice(1);
-      const term = words.join(' ').replace(/[’'](?:s|d|ll|re|ve)$/, '');
-      if (term.length > 2 && !ENGLISH_COMMON.has(term)) residual.add(term);
+      if (match.index === 0 || /[.!?…\n]\s*$/.test(unquoted.slice(0, match.index))) words = words.slice(1);
+      // 소유격(SRE's)을 떼고 단어마다 허용 목록과 비교합니다.
+      const parts = words.map((word) => word.replace(/[’']s$/, '').replace(/[’'](?:d|ll|re|ve)$/, '')).filter(Boolean);
+      const term = parts.join(' ');
+      if (term.length > 2 && !ENGLISH_COMMON.has(term) && !parts.every((part) => ENGLISH_COMMON.has(part))) residual.add(term);
     }
   }
   return { translated, residual: [...residual] };

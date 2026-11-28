@@ -312,6 +312,11 @@ check('update parsing', () => {
   assert(formatNotice('11月26日からのコラボ', 'jp').summary === '11월 26일부터의 컬래버레이션', 'から+の after a date must be 부터의');
   assert(formatNotice('素直にさらけ出して。キュートなエマが', 'jp').summary.includes('솔직하게') && formatNotice('キュートなエマが', 'jp').summary.startsWith('큐트한 엠마'), 'na-adjective particles に and な must be translated');
   assert(formatNotice('Cryptic Notes Season 1 starts with the limited-edition S Costume', 'en').summary === '수기 시즌 1 시작 with the 한정판 S 스킨', 'English Season N and limited-edition must be translated');
+  // 이슈 #31: 영어 점검 오탐 정리(따옴표 안의 제목, 소유격, 일반 단어)와 Trick or Treat
+  assert(findGaps('Uncover the secrets of "Phosphorescence Disease" and the “Aura Rise Time” Series.', 'en').residual.length === 0, 'quoted English titles must not be reported as gaps');
+  assert(findGaps("Meet SRE's RICHARD. Step into the world of Roy Kafe!", 'en').residual.length === 0, 'possessives of allowed names and ordinary words must not be reported');
+  assert(findGaps('Welcome to Bane\'s Woodlands and the Eternal Garden', 'en').residual.length > 0, 'unknown location names must still be reported');
+  assert(formatNotice('Happy Halloween~ Trick or Treat!', 'en').summary.includes('트릭 오어 트릿'), 'Trick or Treat must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
