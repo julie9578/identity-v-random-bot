@@ -6,8 +6,12 @@
 //   node scripts/translation-scan.cjs              게시글을 읽고 이슈를 만듭니다(GITHUB_TOKEN 또는 gh 로그인 필요)
 //   node scripts/translation-scan.cjs --dry-run    이슈를 만들지 않고 결과만 출력합니다
 //   node scripts/translation-scan.cjs --json       결과를 JSON으로 출력합니다(--dry-run 포함)
+//   node scripts/translation-scan.cjs --archive FILE         읽은 게시글을 JSONL 파일에 누적합니다(중복 제외)
+//   node scripts/translation-scan.cjs --archive FILE --merge OTHER.jsonl   다른 누적 파일을 FILE에 합칩니다
 
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 const { X_PROFILES, parseXProfileHtml, profileTranslation, translateNotice } = require('../src/updates');
 
 const ACCOUNTS = ['jp', 'en', 'emma'];
@@ -122,9 +126,43 @@ async function createIssue(code, post, gaps) {
   return issue.html_url;
 }
 
+// 읽은 게시글을 JSONL 파일에 누적합니다(게시글 ID 기준 중복 제외). X가 계정당 최근 몇 개만 보여 주므로
+// 매일 점검하며 쌓아 두면 놓친 게시글 없이 번역 검토와 회귀 테스트에 쓸 수 있습니다.
+function readArchive(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
+}
+
+function appendArchive(file, records) {
+  const known = new Set(readArchive(file).map((record) => record.id));
+  const added = [];
+  for (const record of records) {
+    if (!record?.id || !record.account || !record.text || known.has(record.id)) continue;
+    known.add(record.id);
+    added.push({ account: record.account, id: record.id, source: record.source, createdAt: record.createdAt, text: record.text });
+  }
+  if (added.length) {
+    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+    fs.appendFileSync(file, `${added.map((record) => JSON.stringify(record)).join('\n')}\n`, 'utf8');
+  }
+  return { added: added.length, total: known.size };
+}
+
+function optionValue(argv, name) {
+  const index = argv.indexOf(name);
+  return index !== -1 ? argv[index + 1] : undefined;
+}
+
 async function main(argv = process.argv.slice(2)) {
   const dryRun = argv.includes('--dry-run');
   const asJson = argv.includes('--json');
+  const archiveFile = optionValue(argv, '--archive');
+  const mergeFile = optionValue(argv, '--merge');
+  if (mergeFile && !archiveFile) throw new Error('--merge는 --archive와 함께 써야 합니다.');
+  if (mergeFile) {
+    const merged = appendArchive(archiveFile, readArchive(mergeFile));
+    console.error(`병합: ${merged.added}개 추가(누적 ${merged.total}개)`);
+  }
   const report = [];
   let failures = 0;
   for (const code of ACCOUNTS) {
@@ -150,6 +188,10 @@ async function main(argv = process.argv.slice(2)) {
     console.error('읽은 게시글이 없습니다.');
     return failures === ACCOUNTS.length ? 1 : 0;
   }
+  if (archiveFile) {
+    const archived = appendArchive(archiveFile, report);
+    console.error(`누적: ${archived.added}개 추가(총 ${archived.total}개)`);
+  }
   if (dryRun) return 0;
 
   await ensureLabel();
@@ -169,4 +211,4 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (error) => { console.error(error.message); process.exitCode = 1; });
 }
 
-module.exports = { findGaps, issueBody };
+module.exports = { appendArchive, findGaps, issueBody, readArchive };

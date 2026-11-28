@@ -256,6 +256,20 @@ check('update parsing', () => {
   assert(verifiedNames.startsWith('연역의 별의 헬레나, 회귀 시리즈의 발크') && verifiedNames.includes('에르난도') && verifiedNames.includes('로메로') && verifiedNames.includes('물레타'), 'verified Korean names for Helena, Bulk, Hernando Romero, muleta and the Once series must be used');
   assert(formatNotice('Think you can conquer Darkwoods at record speed?', 'en').summary === 'Think you can conquer 돌아올 수 없는 숲 at record speed?', 'Darkwoods must use the Korean map name 돌아올 수 없는 숲');
   assert(findGaps('The Speed Championship: race through Darkwoods! My Memories: share moments.', 'en').residual.length === 0, 'English-only community event names and translated map names must not be reported');
+  const os = require('node:os');
+  const { translateNotice } = require(path.join(root, 'src', 'updates.js'));
+  const { appendArchive, readArchive } = require(path.join(root, 'scripts', 'translation-scan.cjs'));
+  const archiveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archive-test-'));
+  const archiveFile = path.join(archiveDir, 'posts.jsonl');
+  assert(appendArchive(archiveFile, [{ account: 'jp', id: '1', text: 'a' }, { account: 'en', id: '2', text: 'b' }, { account: 'en', id: '2', text: 'b' }]).added === 2, 'archive must skip duplicate post ids');
+  assert(appendArchive(archiveFile, [{ account: 'jp', id: '1', text: 'a' }, { account: 'jp', id: '3', text: 'c' }]).total === 3 && readArchive(archiveFile).length === 3, 'archive must accumulate only new posts across runs');
+  fs.rmSync(archiveDir, { recursive: true, force: true });
+  // 누적한 실제 게시글은 번역이 예외 없이 끝나고 내부 경계 표시()가 남지 않아야 합니다.
+  const corpusFile = path.join(root, 'data', 'post-archive.jsonl');
+  for (const post of fs.existsSync(corpusFile) ? readArchive(corpusFile) : []) {
+    const translated = translateNotice(post.text, post.account === 'en' ? 'en' : 'jp').text;
+    assert(!translated.includes(''), `archived post ${post.id} leaked an internal boundary marker`);
+  }
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');

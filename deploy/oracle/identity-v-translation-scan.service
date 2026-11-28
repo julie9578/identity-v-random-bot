@@ -10,7 +10,8 @@ Group=identitybot
 WorkingDirectory=/opt/identity-v-random-bot
 # GITHUB_TOKEN(이 저장소 Issues 쓰기 권한만 있는 fine-grained 토큰)만 들어 있습니다. Discord 토큰은 읽지 않습니다.
 EnvironmentFile=/etc/identity-v-translation-scan.env
-ExecStart=/usr/bin/node /opt/identity-v-random-bot/scripts/translation-scan.cjs
+ExecStart=/usr/bin/node /opt/identity-v-random-bot/scripts/translation-scan.cjs --archive /var/lib/identity-v-translation-scan/post-archive.jsonl
+StateDirectory=identity-v-translation-scan
 TimeoutStartSec=300
 NoNewPrivileges=true
 PrivateTmp=true
