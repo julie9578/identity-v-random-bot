@@ -77,6 +77,8 @@ const JAPANESE_CHARACTERS = {
 const ENGLISH_RULES = [
   [/^\s*(?:Dear|Hello|Hi)\s+Visitors\s*[,!.]?\s*/i, ''],
   [MONTH_PATTERN, (_, month, day) => `${monthNumber(month)}월 ${Number(day)}일`],
+  // 12시간제 시각: 3 PM → 오후 3시, 10:30 AM → 오전 10:30
+  [/\b(\d{1,2})(?::(\d{2}))?\s*(a|p)(?:m|\.m\.?)(?![A-Za-z])/gi, (_, hour, minute, meridiem) => `${meridiem.toLowerCase() === 'a' ? '오전' : '오후'} ${minute ? `${Number(hour)}:${minute}` : `${Number(hour)}시`}`],
   // 자주 쓰는 문장 표현
   [/\bDon't miss (?:its|their|the|his|her) arrival on ([^!.?~]+)/gi, '$1 출시를 놓치지 마세요'],
   [/\bwill be available (?:on|from) ([^!.?,~]+)/gi, '$1부터 이용 가능합니다'],
@@ -91,6 +93,10 @@ const ENGLISH_RULES = [
   [/\b(?:is|are) waiting\b/gi, '기다리고 있어요'], [/\b(?:has|have) (?:started|begun)\b/gi, '시작되었습니다'],
   [/\bWe've prepared\b/gi, '준비했어요:'], [/\bThank you\b/gi, '감사합니다'], [/\bTeam up with\b/gi, '함께하세요:'],
   [/\blimited[- ]time\b/gi, '기간 한정'], [/\bin[- ]game\b/gi, '게임 내'],
+  [/\b(?:we )?apologi[sz]e for (?:any|the) inconvenience(?: caused)?\b/gi, '불편을 드려 죄송합니다'],
+  [/\bplease note(?: that)?\b/gi, '참고해 주세요:'], [/\bis (?:currently )?scheduled (?:to|for)\b/gi, '예정:'],
+  [/\bbug fix(?:es)?\b/gi, '버그 수정'], [/\bknown issues?\b/gi, '알려진 문제'], [/\blogin bonus(?:es)?\b/gi, '로그인 보상'],
+  [/\bpre-?registration\b/gi, '사전 등록'], [/\b(?:re-?post|retweet)s?\b/gi, '리포스트'], [/\bfollow us\b/gi, '팔로우해 주세요'],
   [/\bpatch notes?\b/gi, '패치 노트'], [/\bdiscount cards?\b/gi, '할인 카드'], [/\bwish ?list\b/gi, '위시리스트'],
   [/\bDeduction Star\b/gi, '추리의 별'], [/\bBlack Friday\b/gi, '블랙 프라이데이'], [/\bThanksgiving\b/gi, '추수감사절'],
   [/\bChristmas\b/gi, '크리스마스'], [/\bHalloween\b/gi, '할로윈'], [/\bLunar New Year\b/gi, '설날'], [/\bNew Year\b/gi, '새해'],
@@ -108,6 +114,9 @@ const ENGLISH_RULES = [
   [/\bEssences?\b/g, '정수'], [/\bInspirations?\b/g, '영감'], [/\bClues\b/g, '단서'], [/\bEchoes\b/g, '에코'],
   [/\bcommunity\b/gi, '커뮤니티'], [/\btournament\b/gi, '대회'], [/\bchampionship\b/gi, '챔피언십'],
   [/\banniversary\b/gi, '기념일'], [/\bbirthday\b/gi, '생일'], [/\bdetails\b/gi, '상세 내용'],
+  [/\bwinners?\b/gi, '당첨자'], [/\bdownload\b/gi, '다운로드'], [/\bseason\b/gi, '시즌'], [/\bfix(?:ed|es)?\b/gi, '수정'],
+  [/\badjust(?:ed|ments?)?\b/gi, '조정'], [/\boptimi[sz]ations?\b/gi, '최적화'], [/\bongoing\b/gi, '진행 중'],
+  [/\bdiscounts?\b/gi, '할인'], [/\bexclusive\b/gi, '전용'], [/\bestimated\b/gi, '예상'], [/\bissues?\b/gi, '문제'],
   [/\bspecial\b/gi, '특별'], [/\bnew\b/gi, '신규'], [/\bversion\b/gi, '버전'], [/\bserver\b/gi, '서버'],
   [/\b(?:starts?|begins?)\b/gi, '시작'], [/\bends\b/gi, '종료'], [/\btogether\b/gi, '함께'], [/\badventure\b/gi, '모험'],
 ];
@@ -146,7 +155,7 @@ const JAPANESE_RULES = [
     [/お正月/g, '설날'], [/周年/g, '주년'], [/演繹の星/g, '추리의 별'], [/プレゼント/g, '선물'], [/キャンペーン/g, '캠페인'],
     [/フォロー/g, '팔로우'], [/リポスト/g, '리포스트'], [/抽選/g, '추첨'], [/当選/g, '당첨'], [/公式サイト/g, '공식 사이트'],
     [/画像/g, '이미지'], [/動画/g, '영상'], [/内容/g, '내용'], [/配信/g, '배포'], [/開始/g, '시작'], [/終了/g, '종료'],
-    [/時間/g, '시간'], [/予定/g, '예정'], [/確認/g, '확인'], [/今回の/g, '이번'], [/今回/g, '이번'], [/今から/g, '지금부터'],
+    [/日本時間/g, '일본 시간'], [/時間/g, '시간'], [/予定/g, '예정'], [/確認/g, '확인'], [/今回の/g, '이번'], [/今回/g, '이번'], [/今から/g, '지금부터'],
     [/勇士/g, '용사'], [/装い/g, '차림'], [/秋冬/g, '가을·겨울'], [/色合い/g, '색감'], [/未来/g, '미래'],
     [/舞台/g, '무대'], [/人間/g, '인간'], [/物語/g, '이야기'], [/見事に?/g, '훌륭하게'],
     [/コンプリート/g, '컴플리트'], [/皆様/g, '여러분'], [/ご意見/g, '의견'],
@@ -161,12 +170,17 @@ const JAPANESE_RULES = [
     [/落書き/g, '낙서'], [/セット/g, '세트'], [/ポテト/g, '감자튀김'], [/プロジェクト/g, '프로젝트'],
     [/ご注目/g, '주목'], [/視線/g, '시선'], [/皆さん|皆/g, '모두'], [/関連/g, '관련'], [/幼稚園/g, '유치원'],
     [/おひるね|お昼寝/g, '낮잠'], [/タイム/g, '타임'], [/一等賞/g, '1등상'], [/祝福/g, '축복'], [/誇り/g, '자부심'],
+    [/不具合/g, '오류'], [/修正/g, '수정'], [/改善/g, '개선'], [/対応/g, '대응'], [/お詫び申し上げます/g, '사과드립니다'], [/申し訳ございません/g, '죄송합니다'], [/ご迷惑をおかけし(?:ます|ました)?/g, '불편을 드려'], [/お詫び|申し訳/g, '사과'], [/影響/g, '영향'],
+    [/一部/g, '일부'], [/全て/g, '모든 것'], [/追加/g, '추가'], [/変更/g, '변경'], [/延長/g, '연장'], [/臨時/g, '임시'], [/緊急/g, '긴급'],
+    [/当選者/g, '당첨자'], [/応募/g, '응모'], [/参加/g, '참가'], [/対象/g, '대상'], [/以降/g, '이후'], [/以前/g, '이전'],
+    [/最新/g, '최신'], [/ダウンロード/g, '다운로드'], [/ランク戦/g, '랭크전'], [/ランク/g, '랭크'], [/シーズン/g, '시즌'], [/最適化/g, '최적화'],
     [/過去/g, '과거'], [/方法/g, '방법'], [/コメント/g, '댓글'], [/こちら/g, '여기'],
   ]),
   [/新\u0001/g, `${WORD}신규 `],
   // 경계 표시: 히라가나(조사·어미) 앞에서는 붙이고, 나머지는 띄어쓰기로 바꿉니다.
   [/\u0001+(?=[぀-ゟ])/g, ''], [/\u0001+/g, ' '],
   // 한국어로 바뀐 단어 뒤의 동사 어미와 조사
+  [/([가-힣])して\s*주세요/g, '$1해 주세요'], [/([가-힣])した方/g, '$1한 분'],
   [/([가-힣])(?:しました|した)/g, '$1했습니다'], [/([가-힣])(?:します|する)/g, '$1합니다'],
   [/([가-힣])(?:されます|される)/g, '$1됩니다'], [/([가-힣])(?:できます|できる)/g, '$1할 수 있습니다'],
   [/([가-힣])いたします/g, '$1합니다'], [/([가-힣])でした/g, '$1였습니다'], [/([가-힣])です/g, '$1입니다'], [/([가-힣])中(?![가-힣])/g, '$1 중'],

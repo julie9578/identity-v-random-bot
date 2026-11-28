@@ -227,6 +227,11 @@ check('update parsing', () => {
   assert(formatNotice('ONCE Series Costume for The Mind\'s Eye will be available on December 3, don\'t forget to log in and get it!', 'en').summary === '맹인의 ONCE 시리즈 스킨 12월 3일부터 이용 가능합니다, 잊지 말고 로그인해서 받아 가세요!', 'English costume announcements must be rearranged');
   assert(formatNotice('The forward pass. A patient visitor.', 'en').summary === 'The forward pass.\nA patient visitor.', 'lowercase common words must not be treated as character names');
   assert(formatNotice('Starts Sept. 5th and Jan 12.', 'en').summary === '시작 9월 5일 and 1월 12일.', 'English month abbreviations must be translated');
+  assert(formatNotice('Maintenance starts at 10:30 AM and ends at 3 PM. We apologize for the inconvenience.', 'en').summary === '점검 시작 at 오전 10:30 and 종료 at 오후 3시.\n불편을 드려 죄송합니다.', 'English times and apology phrases must be translated');
+  assert(formatNotice('Follow us and repost to be one of 5 winners! Pre-registration is ongoing.', 'en').summary === '팔로우해 주세요 and 리포스트 to be one of 5 당첨자!\n사전 등록 is 진행 중.', 'English giveaway and registration terms must be translated');
+  assert(formatNotice('Samsung 9 PMS is not a time.', 'en').summary === 'Samsung 9 PMS is not a time.', 'PM inside another word must not be treated as a time');
+  assert(formatNotice('不具合の修正を実施しました。ご迷惑をおかけし申し訳ございません。', 'jp').summary === '오류의 수정을 실시했습니다.\n불편을 드려 죄송합니다.', 'Japanese bug-fix and apology phrases must be translated');
+  assert(formatNotice('新シーズンのランク戦に参加した方が応募対象です。最新版をダウンロードしてください。', 'jp').summary.split('\n')[0] === '신규 시즌의 랭크전에 참가한 분이 응모 대상입니다.', 'Japanese season, rank and participation terms must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
