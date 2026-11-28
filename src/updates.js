@@ -39,7 +39,7 @@ function splitSentences(text, language = 'kr') {
     return text.split(/\n\s*\n/)
       .map((paragraph) => paragraph.split('\n').map((line) => line.trim()).filter(Boolean)
         .reduce((joined, line) => (joined && needsSpace(joined, line) ? `${joined} ${line}` : `${joined}${line}`), ''))
-      .flatMap((paragraph) => paragraph.split(/(?<=[。！？!?♪…〜~])(?![。！？!?♪…〜~」』）)])|(?<=\.)\s+/));
+      .flatMap((paragraph) => paragraph.split(/(?<=[。！？!?♪…〜~])(?![。！？!?♪…〜~」』）)\d])|(?<=\.)\s+/));
   }
   return text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?。！？~])\s+/);
 }
@@ -84,8 +84,14 @@ function summarizePost(text, maxLines = isMaintenancePost(text) ? 2 : 3, languag
 function translateNotice(text, language) {
   const rules = TRANSLATION_RULES[language];
   if (!rules) return { text, partial: false };
-  let translated = text;
+  // URL과 문장 속 해시태그는 번역 규칙이 건드리지 않도록 가렸다가 되돌립니다.
+  const protectedTokens = [];
+  let translated = text.replace(/https?:\/\/\S+|[#＃][^\s#＃]+/g, (token) => {
+    protectedTokens.push(token);
+    return `\u0002${protectedTokens.length - 1}\u0002`;
+  });
   for (const [pattern, replacement] of rules) translated = translated.replace(pattern, replacement);
+  translated = translated.replace(/\u0002(\d+)\u0002/g, (_, index) => protectedTokens[Number(index)]);
   return { text: translated.trim(), partial: true };
 }
 
@@ -93,6 +99,11 @@ function formatNotice(text, language) {
   const lines = isMaintenancePost(text) ? 2 : 3;
   const translated = translateNotice(text, language);
   return { summary: summarizePost(translated.text, lines, language), partial: translated.partial };
+}
+
+// 봇이 게시글에서 링크와 해시태그 줄을 걷어 내는 정리입니다. 번역 점검도 같은 정리를 써야 결과가 일치합니다.
+function cleanPostText(text) {
+  return text.replace(/https:\/\/t\.co\/\w+/g, '').replace(/^\s*#.*$/gm, '').replace(/^\s*바로가기:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr, limit = 3) {
@@ -112,7 +123,7 @@ function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr, limi
     const mediaUrl = source.match(/"media_url_https":"(https:\/\/pbs\.twimg\.com\/[^"\\]+)"/)?.[1];
     const media = mediaUrl && mediaUrl.startsWith(X_MEDIA_URL) ? [mediaUrl] : [];
     const video = /"type":"(?:video|animated_gif)"/.test(source);
-    text = text.replace(/https:\/\/t\.co\/\w+/g, '').replace(/^\s*#.*$/gm, '').replace(/^\s*바로가기:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    text = cleanPostText(text);
     if (!text) continue;
     posts.push({ id, text, summary: summarizePost(text), createdAt, media, video, source: `${profile.statusPrefix}${id}` });
     seen.add(id);
@@ -204,4 +215,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, formatNotice, isMaintenancePost, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost, translateNotice };
+module.exports = { cleanPostText, X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, formatNotice, isMaintenancePost, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost, translateNotice };

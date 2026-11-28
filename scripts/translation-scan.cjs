@@ -12,17 +12,18 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { X_PROFILES, parseXProfileHtml, profileTranslation, translateNotice } = require('../src/updates');
+const { X_PROFILES, cleanPostText, parseXProfileHtml, profileTranslation, translateNotice } = require('../src/updates');
 
 const ACCOUNTS = ['jp', 'en', 'emma'];
 const POSTS_PER_ACCOUNT = 10;
 const ISSUE_LABEL = 'translation-gap';
 // 문장 첫머리에 오는 흔한 영어 단어는 용어가 아니므로 제외합니다.
-const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories']);
+const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA']);
 
 // 번역 후에도 남은 일본어 덩어리(가나·한자)와 영어 고유 용어를 돌려줍니다.
 function findGaps(text, language) {
-  const translated = translateNotice(text, language).text;
+  // 봇과 같은 정리(링크·해시태그 줄 제거)를 거친 글을 번역해 점검합니다.
+  const translated = translateNotice(cleanPostText(text), language).text;
   const residual = new Set();
   if (language === 'jp') {
     for (const token of translated.match(/[぀-ヿ一-鿿ｦ-ﾟ]+/g) || []) {
@@ -193,6 +194,7 @@ async function main(argv = process.argv.slice(2)) {
   if (archiveFile) {
     const archived = appendArchive(archiveFile, report);
     console.error(`누적: ${archived.added}개 추가(총 ${archived.total}개)`);
+    console.error(`번역 완료율(누적 기준): ${coverageSummary(readArchive(archiveFile))}`);
   }
   if (dryRun) return 0;
 
@@ -213,4 +215,22 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (error) => { console.error(error.message); process.exitCode = 1; });
 }
 
-module.exports = { appendArchive, findGaps, issueBody, readArchive };
+// 누적 게시글 중 번역 후 일본어(가나·한자)나 확인이 필요한 용어가 남지 않은 글의 비율입니다. 규칙 보강 효과를 숫자로 봅니다.
+function coverage(records) {
+  const result = {};
+  for (const record of records) {
+    const language = profileTranslation(record.account);
+    const gaps = findGaps(record.text, language);
+    const entry = (result[language] ??= { total: 0, clean: 0 });
+    entry.total += 1;
+    const japaneseLeft = language === 'jp' && /[぀-ヿ一-鿿]/.test(gaps.translated);
+    if (!japaneseLeft && gaps.residual.length === 0) entry.clean += 1;
+  }
+  return result;
+}
+
+function coverageSummary(records) {
+  return Object.entries(coverage(records)).map(([language, { total, clean }]) => `${language} ${clean}/${total} (${Math.round((clean / Math.max(1, total)) * 100)}%)`).join(', ');
+}
+
+module.exports = { appendArchive, coverage, findGaps, issueBody, readArchive };

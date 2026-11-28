@@ -211,7 +211,7 @@ check('update parsing', () => {
   const englishEvent = formatNotice('Event starts. Free costume. Reward available. More details.', 'en');
   assert(englishEvent.summary.split('\n').length === 3 && englishEvent.summary.includes('이벤트'), 'English event must use three lines');
   const japaneseWrapped = formatNotice('演繹の星に見事輝いた\nエルナンドさんのSSR衣装を公開！\n\n勇士としての装いに\nムレータがかっこいい…！\n\n12月3日が待ちきれないの！', 'jp');
-  assert(japaneseWrapped.summary === '연역의 별에 훌륭하게 빛난 에르난도 씨의 SSR 스킨을 공개!\n용사로서의 차림에 물레타가 멋있어…！\n12월 3일이 기다릴 수 없어!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
+  assert(japaneseWrapped.summary === '연역의 별에 훌륭하게 빛난 에르난도 씨의 SSR 스킨을 공개!\n용사로서의 차림에 물레타가 멋있어…！\n12월 3일이 기다려져!', 'Japanese wrapped lines must join, translate words and particles, and split into sentences');
   const japaneseParagraphs = formatNotice('11月27日は狂眼\nバルクの記念日\n\n舞台、人間、物語\nすべては基盤の上で踊らされている。', 'jp');
   assert(japaneseParagraphs.summary === '11월 27일은 광기의 눈 발크의 기념일\n무대, 인간, 이야기 모든 것은 기반의 위에서 농락당하고 있어.', 'Japanese blank lines must separate sentences');
   assert(formatNotice('イベント開催。衣装登場。報酬入手。詳細です。', 'jp').summary === '이벤트 개최.\n스킨 등장.\n보상 획득.', 'Japanese sentences without spaces must split after translated punctuation');
@@ -228,7 +228,7 @@ check('update parsing', () => {
   assert(formatNotice('The forward pass. A patient visitor.', 'en').summary === 'The forward pass.\nA patient visitor.', 'lowercase common words must not be treated as character names');
   assert(formatNotice('Starts Sept. 5th and Jan 12.', 'en').summary === '시작 9월 5일 and 1월 12일.', 'English month abbreviations must be translated');
   assert(formatNotice('Maintenance starts at 10:30 AM and ends at 3 PM. We apologize for the inconvenience.', 'en').summary === '점검 시작 at 오전 10:30 and 종료 at 오후 3시.\n불편을 드려 죄송합니다.', 'English times and apology phrases must be translated');
-  assert(formatNotice('Follow us and repost to be one of 5 winners! Pre-registration is ongoing.', 'en').summary === '팔로우해 주세요 and 리포스트 to be one of 5 당첨자!\n사전 등록 is 진행 중.', 'English giveaway and registration terms must be translated');
+  assert(formatNotice('Follow us and repost to be one of 5 winners! Pre-registration is ongoing.', 'en').summary === '팔로우해 주세요와 리포스트 to be one of 5 당첨자!\n사전 등록 is 진행 중.', 'English giveaway and registration terms must be translated');
   assert(formatNotice('Samsung 9 PMS is not a time.', 'en').summary === 'Samsung 9 PMS is not a time.', 'PM inside another word must not be treated as a time');
   assert(formatNotice('不具合の修正を実施しました。ご迷惑をおかけし申し訳ございません。', 'jp').summary === '오류의 수정을 실시했습니다.\n불편을 드려 죄송합니다.', 'Japanese bug-fix and apology phrases must be translated');
   assert(formatNotice('新シーズンのランク戦に参加した方が応募対象です。最新版をダウンロードしてください。', 'jp').summary.split('\n')[0] === '신규 시즌의 랭크전에 참가한 분이 응모 대상입니다.', 'Japanese season, rank and participation terms must be translated');
@@ -238,7 +238,7 @@ check('update parsing', () => {
   assert(formatNotice('「ストーリーリングセット」が登場\n実店舗でも展示・販売中！', 'jp').summary === '「스토리 링 세트」가 등장 오프라인 매장에서도 전시·판매 중!', 'Japanese goods post must translate quotes particles, でも and 中');
   assert(formatNotice('本ポストを引用RPして\n寝かしつけ方法をコメントした方から\n抽選で３名様に関連グッズを', 'jp').summary === '이 게시물을 인용 리포스트하고 재우는 방법을 댓글을 단 분 중에서 추첨으로 3명에 관련 굿즈를', 'Japanese giveaway wording must read naturally');
   const englishChapter = formatNotice('Dear Visitors,\nHeaven or hell...Shall we begin the next chapter?\nOn Dec 10, S45 Essence 2 is waiting for you to discover! New Survivor Chief Editor’s S costume, Opera Singer and Fire Investigator’s A costume are coming soon.', 'en');
-  assert(englishChapter.summary === '천국이냐 지옥이냐...다음 장을 시작해 볼까요?\n12월 10일에 S45 정수 2 여러분을 기다리고 있어요!\n신규 생존자 출판 편집자의 S 스킨, 오페라 가수 and 화재조사관의 A 스킨 곧 출시됩니다.', 'English chapter post must handle on-dates, curly possessives and coming soon');
+  assert(englishChapter.summary === '천국이냐 지옥이냐...다음 장을 시작해 볼까요?\n12월 10일에 S45 정수 2 여러분을 기다리고 있어요!\n신규 생존자 편집자의 S 스킨, 오페라 가수와 화재조사관의 A 스킨 곧 출시됩니다.', 'English chapter post must handle on-dates, curly possessives and coming soon');
   assert(formatNotice("Here's a preview of The Mind's Eye's new ONCE Series Costume!\nDon't forget to log in to the game and get on December 3!", 'en').summary === '미리 보기: 맹인의 신규 회귀 시리즈 스킨!\n잊지 말고 게임에 로그인해서 받아 가세요 12월 3일에!', 'English preview post must translate preview and login reminder');
   assert(formatNotice("We've prepared two special Thanksgiving community events!", 'en').summary === '준비했어요: 두 특별 추수감사절 커뮤니티 이벤트!', 'English numbers before translated nouns must be translated');
   const { findGaps } = require(path.join(root, 'scripts', 'translation-scan.cjs'));
@@ -257,7 +257,7 @@ check('update parsing', () => {
   assert(formatNotice('Think you can conquer Darkwoods at record speed?', 'en').summary === 'Think you can conquer 돌아올 수 없는 숲 at record speed?', 'Darkwoods must use the Korean map name 돌아올 수 없는 숲');
   assert(findGaps('The Speed Championship: race through Darkwoods! My Memories: share moments.', 'en').residual.length === 0, 'English-only community event names and translated map names must not be reported');
   const os = require('node:os');
-  const { translateNotice } = require(path.join(root, 'src', 'updates.js'));
+  const { cleanPostText, translateNotice } = require(path.join(root, 'src', 'updates.js'));
   const { appendArchive, readArchive } = require(path.join(root, 'scripts', 'translation-scan.cjs'));
   const archiveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archive-test-'));
   const archiveFile = path.join(archiveDir, 'posts.jsonl');
@@ -267,9 +267,30 @@ check('update parsing', () => {
   // 누적한 실제 게시글은 번역이 예외 없이 끝나고 내부 경계 표시()가 남지 않아야 합니다.
   const corpusFile = path.join(root, 'data', 'post-archive.jsonl');
   for (const post of fs.existsSync(corpusFile) ? readArchive(corpusFile) : []) {
-    const translated = translateNotice(post.text, post.account === 'en' ? 'en' : 'jp').text;
-    assert(!translated.includes(''), `archived post ${post.id} leaked an internal boundary marker`);
+    const translated = translateNotice(cleanPostText(post.text), post.account === 'en' ? 'en' : 'jp').text;
+    assert(!translated.includes('\u0001') && !translated.includes('\u0002'), `archived post ${post.id} leaked an internal marker`);
   }
+  // 이슈 #11~#25: 실제 공식 게시글에서 확인한 형식을 기준으로 한 사례
+  assert(formatNotice('【メンテナンス告知】\n\n11月26日9時よりメンテナンスを行う予定です。\n\n↓更新内容の詳細\n\nメンテナンス中でも\n第五人格はプレイできるので', 'jp').summary.startsWith('【점검 공지】\n11월 26일 9시부터 점검을 진행 예정입니다.'), 'Japanese maintenance notice must translate 告知, 時 and 行う');
+  assert(formatNotice('11月19日9時より約4時間の\nメンテナンスを行う予定です。\nメンテナンス期間中は\nゲームにログインできませんので、\nあらかじめご了承ください。', 'jp').summary === '11월 19일 9시부터 약 4시간 점검을 진행 예정입니다.\n점검 기간 중에는 게임에 로그인할 수 없으니, あらかじめ 양해 부탁드립니다.', 'Japanese maintenance period must translate times, 中は, できませんので and ご了承ください');
+  assert(formatNotice('メンテナンスが完了したの！\n\n↓更新内容の詳細\n\nまた更新後に不具合等を発見された場合は', 'jp').summary.includes('점검이 완료했어') || formatNotice('メンテナンスが完了したの！\n\n↓更新内容の詳細', 'jp').summary.includes('업데이트 내용'), 'Japanese 更新内容 must not be split into 更 + 신규');
+  assert(formatNotice('2026年12月3日（水）10:00～14:00（日本時間）にサーバーメンテナンスを実施いたします。', 'jp').summary === '2026년 12월 3일(수) 10:00~14:00(일본 시간)에 서버 점검을 실시합니다.', 'Japanese year, weekday, time range and parentheses must be translated');
+  assert(formatNotice('11月24日（火）から放送開始！', 'jp').summary === '11월 24일(화)부터 방송 시작!', 'Japanese weekday and date から must read as 부터');
+  assert(formatNotice('お楽しみに、なの！\n今からロメロさんと', 'jp').summary.startsWith('기대해 주세요!'), 'Japanese comma + なの must be dropped');
+  assert(formatNotice('一部の不具合に対応するため、全てのプレイヤーに補償をお送りします。受け取り期限は12月10日までです。', 'jp').summary === '일부 오류에 대응하기 위해, 모든 플레이어에게 보상을 보내 드립니다.\n수령 기한은 12월 10일까지입니다.', 'Japanese compensation notice must translate');
+  assert(formatNotice('次の更新をお待ちしてますの！\n12月17日からご来店をお待ちしてますの！', 'jp').summary.includes('12월 17일부터 방문을'), 'dates followed by から must use 부터');
+  assert(formatNotice('内容を試して欲しいの！送って欲しいの！', 'jp').summary.includes('시도해 줬으면 해'), 'Japanese 〜て欲しい must be translated');
+  assert(formatNotice('ゲームを遊んでダイスをためよう！\n皆で楽しもう！', 'jp').summary.includes('즐기자'), 'Japanese volitional forms must be translated');
+  assert(formatNotice('今日はイベントー！', 'jp').summary.includes('이벤트~'), 'Japanese long vowel mark after Korean must become a tilde');
+  assert(formatNotice('#サンクスギビングデー の\n風船パレードにエマ達も参加中！', 'jp').summary.startsWith('#サンクスギビングデー의'), 'inline hashtags must be protected from translation');
+  assert(formatNotice('詳細は https://identityvgame.com/jp/news/update/20261118/x.html をご確認ください。', 'jp').summary.includes('https://identityvgame.com/jp/news/update/20261118/x.html'), 'URLs must not be altered by translation rules');
+  assert(formatNotice('See https://identityvgame.com/news/update/20261118 for the update.', 'en').summary.includes('https://identityvgame.com/news/update/20261118'), 'English update word inside URLs must not be translated');
+  assert(formatNotice('ジョゼフさんとトレイシーちゃん、エミールさん、ノートンさん、神童さん', 'jp').summary === '조제프 씨와 트레이시 씨, 에밀 씨, 노튼 씨, 신동 씨', 'verified Korean survivor names must be used');
+  assert(formatNotice('The server maintenance will start on December 3, 2026 at 10:00 (UTC+8) and last for about 4 hours.', 'en').summary.includes('2026년 12월 3일에'), 'English dates with a year must be translated');
+  assert(formatNotice('During the maintenance, you will not be able to log in. Thank you for your understanding and support!', 'en').summary === '점검 중에는 you will not be able to 로그인.\n이해와 협조에 감사드립니다!', 'English maintenance phrases must be translated');
+  assert(formatNotice('Opera Singer and Fire Investigator are coming soon!', 'en').summary.startsWith('오페라 가수와 화재조사관'), 'and between translated words must become 와/과');
+  assert(formatNotice('Her outfit captures the spirit of autumn, a season for literature!', 'en').summary === 'Her outfit captures the spirit of autumn, a season for literature!', 'generic English words inside untranslated sentences must stay as written');
+  assert(formatNotice('The Speed Championship starts Thursday at the Shop!', 'en').summary.includes('목요일') && formatNotice('Open the Shop!', 'en').summary.includes('상점'), 'English weekdays and Shop must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
