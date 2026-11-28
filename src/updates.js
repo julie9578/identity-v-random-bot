@@ -95,7 +95,7 @@ function formatNotice(text, language) {
   return { summary: summarizePost(translated.text, lines, language), partial: translated.partial };
 }
 
-function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr) {
+function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr, limit = 3) {
   const posts = [];
   const seen = new Set();
   // X embeds its public timeline as JSON escaped inside a JavaScript string.
@@ -117,7 +117,7 @@ function parseXProfileHtml(html, now = new Date(), profile = X_PROFILES.kr) {
     posts.push({ id, text, summary: summarizePost(text), createdAt, media, video, source: `${profile.statusPrefix}${id}` });
     seen.add(id);
   }
-  return posts.sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
+  return posts.sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
 }
 
 async function fetchLatestXPosts(fetcher = fetch, now = new Date(), language = 'kr') {

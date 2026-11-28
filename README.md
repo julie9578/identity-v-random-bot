@@ -270,6 +270,10 @@ npm.cmd test
 
 GitHub Actions도 push 및 pull request마다 동일한 harness를 실행합니다.
 
+### 번역 규칙 자동 점검
+
+`scripts/translation-scan.cjs`는 공식 일본어·영어·엠마 소식 X 계정의 최근 게시글을 읽고, 번역 후에도 남은 일본어 덩어리와 영어 고유 용어를 찾습니다. `--dry-run`은 이슈를 만들지 않고 결과만 출력합니다. GitHub Actions의 `Translation scan` 워크플로가 매일 한국 시간 오전 7시(및 수동 실행)에 이 스크립트를 실행해, 놓친 표현이 있는 게시글마다 `translation-gap` 라벨 이슈를 한 번만 만듭니다(제목의 `[post:ID]`로 중복 방지). 봇 토큰이나 Secret은 쓰지 않고 기본 `GITHUB_TOKEN`의 이슈 쓰기 권한만 사용합니다. X가 공개 프로필에서 계정당 최근 5개 안팎만 제공하므로 매일 확인해야 놓치지 않습니다. 이슈를 보고 `src/translations.js`에 규칙을 추가하고 `scripts/harness.cjs`에 테스트를 더하는 해결은 Claude Code의 일일 점검 작업이 맡으며, VM 배포는 자동으로 하지 않습니다.
+
 ## 캐릭터 이름과 이미지 수정
 
 `characters.json`의 `survivor`와 `hunter` 배열을 수정하면 됩니다. 각 항목은 아래 형식입니다.

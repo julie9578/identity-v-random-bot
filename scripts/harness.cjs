@@ -175,7 +175,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'scripts/translation-scan.cjs']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -241,6 +241,11 @@ check('update parsing', () => {
   assert(englishChapter.summary === '천국이냐 지옥이냐...다음 장을 시작해 볼까요?\n12월 10일에 S45 정수 2 여러분을 기다리고 있어요!\n신규 생존자 출판 편집자의 S 스킨, 오페라 가수 and 화재조사관의 A 스킨 곧 출시됩니다.', 'English chapter post must handle on-dates, curly possessives and coming soon');
   assert(formatNotice("Here's a preview of The Mind's Eye's new ONCE Series Costume!\nDon't forget to log in to the game and get on December 3!", 'en').summary === '미리 보기: 맹인의 신규 ONCE 시리즈 스킨!\n잊지 말고 게임에 로그인해서 받아 가세요 12월 3일에!', 'English preview post must translate preview and login reminder');
   assert(formatNotice("We've prepared two special Thanksgiving community events!", 'en').summary === '준비했어요: 두 특별 추수감사절 커뮤니티 이벤트!', 'English numbers before translated nouns must be translated');
+  const { findGaps } = require(path.join(root, 'scripts', 'translation-scan.cjs'));
+  assert(findGaps('庭師がログインした。', 'jp').residual.length === 0, 'fully translated Japanese must report no gaps');
+  assert(findGaps('新しい謎のキャラ「ゼノン」が登場！', 'jp').residual.includes('ゼノン'), 'untranslated katakana names must be reported');
+  assert(findGaps('Dear Visitors, Matador is here!', 'en').residual.length === 0, 'translated English names must not be reported');
+  assert(findGaps('Meet Zephyrus at Darkwoods!', 'en').residual.join(',') === 'Zephyrus,Darkwoods', 'untranslated English terms must be reported');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
@@ -292,6 +297,11 @@ check('deployment configuration', () => {
   assert(workflow.includes('node-version: 20'), 'CI should use Node 20');
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
+
+  const scan = fs.readFileSync(path.join(root, '.github', 'workflows', 'translation-scan.yml'), 'utf8');
+  assert(scan.includes('schedule:') && scan.includes('scripts/translation-scan.cjs'), 'translation scan workflow must run on a schedule');
+  assert(/issues:\s*write/.test(scan) && /contents:\s*read/.test(scan), 'translation scan workflow must use least-privilege permissions');
+  assert(!/secrets\./.test(scan), 'translation scan workflow must not use repository secrets');
 
   const systemd = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-random-bot.service'), 'utf8');
   assert(systemd.includes('Restart=always'), 'Oracle VM service should restart the bot after exit');

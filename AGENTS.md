@@ -20,6 +20,7 @@
 - `Dockerfile` 및 `render.yaml`: Render 상시 실행 Background Worker 배포 설정
 - `deploy/oracle/`: Oracle Cloud Linux VM용 systemd 서비스 및 설치/업데이트 스크립트
 - `.github/workflows/ci.yml`: push/PR 시 Node 20에서 CI harness 실행
+- `scripts/translation-scan.cjs` 및 `.github/workflows/translation-scan.yml`: 공식 일본어·영어·엠마 소식 게시글의 번역 누락을 찾아 `translation-gap` 이슈로 올리는 일일 점검
 - `.env.example`: 필요한 환경변수 이름의 템플릿
 - `.env`: 실제 Discord 자격 증명. 로컬 전용이며 절대 읽어 출력하거나 커밋하지 않습니다.
 
