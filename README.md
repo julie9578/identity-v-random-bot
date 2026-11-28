@@ -143,8 +143,8 @@ Oracle Cloud의 Always Free compute는 할당량과 지역별 자원 여유가 �
 - Oracle Cloud Osaka 리전의 Ubuntu 24.04 `VM.Standard.E2.1.Micro` 인스턴스에 배포했습니다.
 - 앱 경로는 `/opt/identity-v-random-bot`, 서비스는 `identity-v-random-bot.service`, 서비스 사용자는 `identitybot`입니다.
 - Discord 설정은 서버의 root 전용 `/etc/identity-v-random-bot.env`에 보관하며 Git에 포함하지 않습니다.
-- 2026-11-15 확인 당시 서비스가 `enabled` 및 `active (running)`이었고 Discord 로그인과 테스트 서버 명령 등록이 성공했습니다. 이는 확인 당시 상태이며 계속 실행 중이라는 보장은 아닙니다.
-- 해당 배포의 `src/index.js`, `src/register-commands.js`, `characters.json`, `package.json`, `package-lock.json`, systemd 서비스 파일은 Git 커밋 `bb0753a`의 로컬 파일과 SHA-256이 일치했습니다. 이후 변경은 별도로 배포해야 합니다.
+- 2026-11-28 Git 커밋 `55791bf`(엠마 소식 버튼·번역 규칙 확장)를 아카이브 전송 방식으로 배포했습니다. 배포 전 VM 파일은 커밋 `8aacc67`과 일치했고 VM에서 별도로 수정한 파일은 없었습니다. 배포 전 상태는 VM의 `/tmp/identity-v-random-bot-backup-*.tar.gz`에 백업했습니다(재부팅 시 삭제될 수 있음).
+- 배포 후 서비스가 `active`였고 Discord 로그인 로그를 확인했습니다. `src/translations.js`, `src/updates.js`, `src/interactions.js`의 SHA-256이 배포 아카이브와 일치했고, VM에서 일본어·영어·엠마 소식 계정의 게시글 조회가 성공했습니다. 슬래시 명령 정의와 의존성은 바뀌지 않아 명령 재등록과 `npm ci`는 생략했습니다. 이는 확인 당시 상태이며 계속 실행 중이라는 보장은 아닙니다. 이후 변경은 별도로 배포해야 합니다.
 
 PC를 꺼도 VM과 네트워크가 정상인 동안 봇이 실행됩니다. 한 봇 토큰으로 로컬과 VM 프로세스를 동시에 실행하지 말고, 필요할 때 하나만 실행하세요. 서비스 확인과 재시작은 VM에서 다음 명령을 사용합니다.
 
