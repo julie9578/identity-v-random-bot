@@ -18,7 +18,7 @@ const ACCOUNTS = ['jp', 'en', 'emma'];
 const POSTS_PER_ACCOUNT = 10;
 const ISSUE_LABEL = 'translation-gap';
 // 문장 첫머리에 오는 흔한 영어 단어는 용어가 아니므로 제외합니다.
-const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA']);
+const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA', 'YouTube', 'TikTok', 'English', 'Identity V', 'After', 'Round', 'Draw', 'Winter', 'Season', 'Signature', 'EVERYTHING', 'Shanghai Film Infinity', 'Shanghai Animation Film Studio', 'Undead', 'RICHARD', 'Richard', 'SRE', 'DAY1', 'DAY2', 'Don’t']);
 
 // 번역 후에도 남은 일본어 덩어리(가나·한자)와 영어 고유 용어를 돌려줍니다.
 function findGaps(text, language) {
@@ -221,16 +221,25 @@ function coverage(records) {
   for (const record of records) {
     const language = profileTranslation(record.account);
     const gaps = findGaps(record.text, language);
-    const entry = (result[language] ??= { total: 0, clean: 0 });
+    const entry = (result[language] ??= { total: 0, clean: 0, jpOriginal: 0, jpLeft: 0 });
     entry.total += 1;
     const japaneseLeft = language === 'jp' && /[぀-ヿ一-鿿]/.test(gaps.translated);
     if (!japaneseLeft && gaps.residual.length === 0) entry.clean += 1;
+    if (language === 'jp') {
+      // 링크·해시태그는 번역 대상이 아니므로 빼고 가나·한자 글자 수를 셉니다.
+      const countJapanese = (text) => (text.replace(/https?:\/\/\S+|[#＃][^\s#＃]+/g, '').match(/[぀-ヿ一-鿿]/g) || []).length;
+      entry.jpOriginal += countJapanese(cleanPostText(record.text));
+      entry.jpLeft += countJapanese(gaps.translated);
+    }
   }
   return result;
 }
 
 function coverageSummary(records) {
-  return Object.entries(coverage(records)).map(([language, { total, clean }]) => `${language} ${clean}/${total} (${Math.round((clean / Math.max(1, total)) * 100)}%)`).join(', ');
+  return Object.entries(coverage(records)).map(([language, { total, clean, jpOriginal, jpLeft }]) => {
+    const chars = language === 'jp' && jpOriginal ? `, 문자 번역률 ${Math.round((1 - jpLeft / jpOriginal) * 100)}%` : '';
+    return `${language} ${clean}/${total} (${Math.round((clean / Math.max(1, total)) * 100)}%)${chars}`;
+  }).join(', ');
 }
 
-module.exports = { appendArchive, coverage, findGaps, issueBody, readArchive };
+module.exports = { appendArchive, coverage, coverageSummary, findGaps, issueBody, readArchive };

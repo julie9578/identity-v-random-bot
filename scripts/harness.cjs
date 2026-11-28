@@ -272,7 +272,7 @@ check('update parsing', () => {
   }
   // 이슈 #11~#25: 실제 공식 게시글에서 확인한 형식을 기준으로 한 사례
   assert(formatNotice('【メンテナンス告知】\n\n11月26日9時よりメンテナンスを行う予定です。\n\n↓更新内容の詳細\n\nメンテナンス中でも\n第五人格はプレイできるので', 'jp').summary.startsWith('【점검 공지】\n11월 26일 9시부터 점검을 진행 예정입니다.'), 'Japanese maintenance notice must translate 告知, 時 and 行う');
-  assert(formatNotice('11月19日9時より約4時間の\nメンテナンスを行う予定です。\nメンテナンス期間中は\nゲームにログインできませんので、\nあらかじめご了承ください。', 'jp').summary === '11월 19일 9시부터 약 4시간 점검을 진행 예정입니다.\n점검 기간 중에는 게임에 로그인할 수 없으니, あらかじめ 양해 부탁드립니다.', 'Japanese maintenance period must translate times, 中は, できませんので and ご了承ください');
+  assert(formatNotice('11月19日9時より約4時間の\nメンテナンスを行う予定です。\nメンテナンス期間中は\nゲームにログインできませんので、\nあらかじめご了承ください。', 'jp').summary === '11월 19일 9시부터 약 4시간 점검을 진행 예정입니다.\n점검 기간 중에는 게임에 로그인할 수 없으니, 미리 양해 부탁드립니다.', 'Japanese maintenance period must translate times, 中は, できませんので and ご了承ください');
   assert(formatNotice('メンテナンスが完了したの！\n\n↓更新内容の詳細\n\nまた更新後に不具合等を発見された場合は', 'jp').summary.includes('점검이 완료했어') || formatNotice('メンテナンスが完了したの！\n\n↓更新内容の詳細', 'jp').summary.includes('업데이트 내용'), 'Japanese 更新内容 must not be split into 更 + 신규');
   assert(formatNotice('2026年12月3日（水）10:00～14:00（日本時間）にサーバーメンテナンスを実施いたします。', 'jp').summary === '2026년 12월 3일(수) 10:00~14:00(일본 시간)에 서버 점검을 실시합니다.', 'Japanese year, weekday, time range and parentheses must be translated');
   assert(formatNotice('11月24日（火）から放送開始！', 'jp').summary === '11월 24일(화)부터 방송 시작!', 'Japanese weekday and date から must read as 부터');
@@ -291,6 +291,11 @@ check('update parsing', () => {
   assert(formatNotice('Opera Singer and Fire Investigator are coming soon!', 'en').summary.startsWith('오페라 가수와 화재조사관'), 'and between translated words must become 와/과');
   assert(formatNotice('Her outfit captures the spirit of autumn, a season for literature!', 'en').summary === 'Her outfit captures the spirit of autumn, a season for literature!', 'generic English words inside untranslated sentences must stay as written');
   assert(formatNotice('The Speed Championship starts Thursday at the Shop!', 'en').summary.includes('목요일') && formatNotice('Open the Shop!', 'en').summary.includes('상점'), 'English weekdays and Shop must be translated');
+  // 번역 완료율 강화: 일반 어휘·문법 규칙(어느 글에나 나오는 표현)
+  assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마에 した예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
+  assert(formatNotice('ストーリーPVを大公開！ゲームを遊んでダイスをためよう！', 'jp').summary.startsWith('스토리 PV를 대공개!') && formatNotice('ダイスをためよう', 'jp').summary.includes('주사위'), 'Japanese PV particles, 大公開 and ダイス(주사위) must be translated');
+  assert(formatNotice('手記の加筆に新SSR衣装', 'jp').summary.startsWith('수기 작성에 신규 SSR 스킨'), 'Japanese 手記の加筆 and 新+Latin must be translated');
+  assert(formatNotice('Cryptic Notes furniture and Emote are in the Little Nightmares collab', 'en').summary === '수기 가구 and 감정 표현 are in the 리틀 나이트메어 컬래버레이션', 'English game terms with Korean names must be translated');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
