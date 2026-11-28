@@ -121,7 +121,7 @@ async function main() {
   await updateHandler(otherGuild);
   assert.equal(otherGuild.calls[1][1].embeds.length, 3);
   assert.equal(updateFetchCount, 1, 'different guilds must share the update cache');
-  assert.equal(update.calls[1][1].components[0].components.length, 3);
+  assert.equal(update.calls[1][1].components[0].components.length, 4);
   const detailedFetches = [];
   const detailedHandler = createInteractionHandler(groups, { testGuildId: 'test-guild', fetchUpdate: async (_fetch, _now, language) => {
     detailedFetches.push(language);
@@ -131,7 +131,7 @@ async function main() {
   detailed.commandName = '업데이트';
   await detailedHandler(detailed);
   assert.match(detailed.calls[1][1].embeds[0].data.description, /kr summary/);
-  assert.equal(detailed.calls[1][1].components[0].components.length, 3);
+  assert.equal(detailed.calls[1][1].components[0].components.length, 4);
   const button = mockInteraction('캐릭터', 'survivor');
   button.isChatInputCommand = () => false;
   button.isButton = () => true;
@@ -148,6 +148,21 @@ async function main() {
   english.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
   await detailedHandler(english);
   assert.match(english.calls[1][1].embeds[0].data.description, /en detailed original/);
+  const emma = mockInteraction('캐릭터', 'survivor');
+  emma.isChatInputCommand = () => false;
+  emma.isButton = () => true;
+  emma.customId = 'news:emma';
+  emma.deferUpdate = async function deferUpdate() { this.calls.push(['deferUpdate']); this.deferred = true; };
+  await detailedHandler(emma);
+  assert.equal(detailedFetches.at(-1), 'emma');
+  assert.match(emma.calls[1][1].content, /엠마 소식/);
+  assert.match(emma.calls[1][1].content, /부분 번역/);
+  const unknown = mockInteraction('캐릭터', 'survivor');
+  unknown.isChatInputCommand = () => false;
+  unknown.isButton = () => true;
+  unknown.customId = 'news:constructor';
+  await detailedHandler(unknown);
+  assert.equal(unknown.calls.length, 0, 'unknown news buttons must be ignored');
   const buttonFailure = mockInteraction('캐릭터', 'survivor');
   buttonFailure.isChatInputCommand = () => false;
   buttonFailure.isButton = () => true;

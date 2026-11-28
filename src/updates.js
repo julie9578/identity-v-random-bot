@@ -2,7 +2,13 @@ const X_PROFILES = {
   kr: { label: '한국어', handle: 'identity5kr', profileUrl: 'https://x.com/identity5kr', statusPrefix: 'https://x.com/identity5kr/status/' },
   jp: { label: '일본어', handle: 'IdentityVJP', profileUrl: 'https://x.com/IdentityVJP', statusPrefix: 'https://x.com/IdentityVJP/status/' },
   en: { label: '영어', handle: 'GameIdentityV', profileUrl: 'https://x.com/GameIdentityV', statusPrefix: 'https://x.com/GameIdentityV/status/' },
+  // 일본 공식 계정이 운영하는 엠마의 콜라보·굿즈 소식 계정입니다. 일본어 번역 규칙을 사용합니다.
+  emma: { label: '엠마 소식', title: '공식 엠마 소식 X 계정 (일본어 콜라보·굿즈)', translation: 'jp', handle: 'EmmaIdentityVJP', profileUrl: 'https://x.com/EmmaIdentityVJP', statusPrefix: 'https://x.com/EmmaIdentityVJP/status/' },
 };
+
+function profileTranslation(code) {
+  return X_PROFILES[code]?.translation || code;
+}
 const X_MEDIA_URL = 'https://pbs.twimg.com/';
 const X_CACHE_TTL_MS = 60 * 60 * 1000;
 const { MONTHS: months, TRANSLATION_RULES } = require('./translations');
@@ -198,4 +204,4 @@ async function fetchLatestUpdate(fetcher = fetch, now = new Date()) {
   throw new Error('패치 정보 형식을 인식할 수 없습니다.');
 }
 
-module.exports = { X_PROFILES, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, formatNotice, isMaintenancePost, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost, translateNotice };
+module.exports = { X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestUpdate, fetchLatestXPosts, formatNotice, isMaintenancePost, latestPatchFromWikitext, parseXProfileHtml, stripWiki, summarizePost, translateNotice };

@@ -3,7 +3,7 @@ const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubc
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
-const { X_PROFILES, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
+const { X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestXPosts, formatNotice } = require('./updates');
 const { inviteUrl } = require('./invite');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
@@ -49,8 +49,10 @@ function createInteractionHandler(characterGroups, options = {}) {
   async function showNews(interaction, language) {
     const updates = await fetchUpdate(language);
     const profile = X_PROFILES[language];
-    const excerpt = (update) => language === 'kr' ? update.summary : formatNotice(update.text || update.summary, language).summary;
-    const text = `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${language === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
+    const translation = profileTranslation(language);
+    const excerpt = (update) => translation === 'kr' ? update.summary : formatNotice(update.text || update.summary, translation).summary;
+    const heading = `📢 제5인격 최신 소식 · ${profile.title || `공식 ${profile.label} X 계정`}${translation === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}`;
+    const text = `${heading}\n${updates.map((update) => `${update.date}\n${excerpt(update).slice(0, 430)}\n${update.video ? '🎬 동영상은 원본 게시글에서 확인해 주세요.\n' : update.media.length ? '🖼️ 이미지 세부 내용은 원본 게시글에서 확인해 주세요.\n' : ''}${update.source}`).join('\n\n')}`;
     const components = buttons(language);
     if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
       await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
@@ -67,14 +69,14 @@ function createInteractionHandler(characterGroups, options = {}) {
       return embed;
     });
     try {
-      await interaction.editReply({ content: `📢 제5인격 최신 소식 · 공식 ${profile.label} X 계정${language === 'kr' ? '' : ' · 규칙 기반 부분 번역 (일부 원문 포함)'}`, embeds, components, allowedMentions: { parse: [] } });
+      await interaction.editReply({ content: heading, embeds, components, allowedMentions: { parse: [] } });
     } catch {
       await interaction.editReply({ content: text, embeds: [], components, allowedMentions: { parse: [] } });
     }
   }
 
   return async function handleInteraction(interaction) {
-    const isNewsButton = interaction.isButton?.() && /^news:(kr|jp|en)$/.test(interaction.customId);
+    const isNewsButton = interaction.isButton?.() && interaction.customId?.startsWith('news:') && Object.hasOwn(X_PROFILES, interaction.customId.slice(5));
     if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
 
     try {
