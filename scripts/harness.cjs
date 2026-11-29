@@ -399,6 +399,10 @@ check('deployment configuration', () => {
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
 
+  const deployScript = fs.readFileSync(path.join(root, 'scripts', 'deploy-vm.sh'), 'utf8');
+  assert(['--dry-run', '--rollback', 'DEPLOY_HOST', 'DEPLOY_KEY', 'restore ', 'npm test'].every((word) => deployScript.includes(word)), 'deploy script must test first, support dry-run and rollback, and read connection settings from the environment');
+  assert(!/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(deployScript), 'deploy script must not contain a server IP address');
+  assert(/^\.deploy\.env$/m.test(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')), '.deploy.env (connection settings) must be git-ignored');
   const scanService = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-translation-scan.service'), 'utf8');
   const scanTimer = fs.readFileSync(path.join(root, 'deploy', 'oracle', 'identity-v-translation-scan.timer'), 'utf8');
   assert(scanService.includes('EnvironmentFile=/etc/identity-v-translation-scan.env') && !scanService.includes('identity-v-random-bot.env'), 'translation scan service must use its own env file and not read the Discord env file');
