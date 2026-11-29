@@ -67,7 +67,7 @@ npm.cmd run cache-character-images
 
 ## 준비물
 
-- Node.js 22 이상
+- Node.js 22 이상(운영은 Node 24 LTS 권장)
 - Discord 개발자 포털에서 만든 봇 애플리케이션과 봇 토큰
 - 봇을 초대할 테스트 서버의 ID
 

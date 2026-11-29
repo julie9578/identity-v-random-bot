@@ -376,7 +376,7 @@ check('local secrets are not tracked', () => {
 
 check('deployment configuration', () => {
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  assert(dockerfile.includes('FROM node:22-alpine'), 'Docker image should use Node 22');
+  assert(dockerfile.includes('FROM node:24-alpine'), 'Docker image should use Node 24');
   assert(dockerfile.includes('npm ci --omit=dev'), 'Docker build should install production dependencies reproducibly');
   assert(dockerfile.includes('CMD ["node", "src/index.js"]'), 'Docker image should run the bot process');
   assert(dockerfile.includes('COPY assets ./assets'), 'Docker image should include persona images');
@@ -390,7 +390,7 @@ check('deployment configuration', () => {
   assert(!/DISCORD_TOKEN\s*:\s*[^\s{]/.test(render), 'Render config must not contain a literal Discord token');
 
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
-  assert(workflow.includes('node-version: 22'), 'CI should use Node 22');
+  assert(workflow.includes('node-version: [22, 24]') && workflow.includes('matrix.node-version'), 'CI should test Node 22 and 24');
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
 

@@ -3,7 +3,7 @@
 ## 프로젝트 개요
 
 - 한국어 Discord 봇으로 `/랜덤 캐릭터`는 진영별 캐릭터 하나를, `/랜덤 인격`은 진영별 인격 두 개 조합을 무작위 추천합니다. `랜덤`은 상위 명령이며 `캐릭터`와 `인격`은 하위 명령입니다.
-- 실행 환경: Node.js 22 이상(Node 20은 2026년 4월 지원 종료), CommonJS, `discord.js` v14, `dotenv`.
+- 실행 환경: Node.js 22 이상(운영은 24 LTS, Node 20은 2026년 4월 지원 종료), CommonJS, `discord.js` v14, `dotenv`.
 - 저장소: `julie9578/identity-v-random-bot` (private, 기본 브랜치 `main`).
 
 ## 구조
@@ -19,7 +19,7 @@
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사
 - `Dockerfile` 및 `render.yaml`: Render 상시 실행 Background Worker 배포 설정
 - `deploy/oracle/`: Oracle Cloud Linux VM용 systemd 서비스(봇, 번역 점검 타이머) 및 설치/업데이트 스크립트
-- `.github/workflows/ci.yml`: push/PR 시 Node 22에서 CI harness 실행
+- `.github/workflows/ci.yml`: push/PR 시 Node 22·24에서 CI harness 실행
 - `scripts/translation-scan.cjs` 및 `data/post-archive.jsonl`: 공식 일본어·영어·엠마 소식 게시글의 번역 누락을 찾아 `translation-gap` 이슈로 올리고 읽은 게시글을 누적하는 점검 스크립트와 그 누적 파일(X가 GitHub Actions IP를 막으므로 Oracle VM의 systemd 타이머나 로컬에서 실행)
 - `.env.example`: 필요한 환경변수 이름의 템플릿
 - `.env`: 실제 Discord 자격 증명. 로컬 전용이며 절대 읽어 출력하거나 커밋하지 않습니다.
@@ -38,7 +38,7 @@ npm.cmd run check
 
 배포 컨테이너를 로컬에서 검증할 수 있으면 `docker build -t identity-v-random-bot .`를 사용합니다. 컨테이너 실행 시 `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`를 플랫폼의 secret 환경변수로 제공해야 하며, 실제 토큰을 Docker build 인수나 이미지에 포함하지 않습니다.
 
-Oracle Cloud 배포 스크립트는 OS 패키지 설치를 수행하지 않으며 Node.js 22+와 npm이 필요합니다. 현재 Ubuntu 24.04 VM은 `/opt/identity-v-random-bot`에서 `identitybot` 시스템 사용자 및 `identity-v-random-bot.service`로 실행됩니다. VM의 비밀값은 `/etc/identity-v-random-bot.env`(root 전용 권한)에 두고 저장소에 복사하지 않습니다. 현재 VM은 아카이브로 배포했으므로 Git 저장소나 GitHub 인증이 있다고 가정하지 말고 README의 전송 절차를 확인합니다. GitHub 푸시는 VM에 자동으로 배포되지 않습니다.
+Oracle Cloud 배포 스크립트는 OS 패키지 설치를 수행하지 않으며 Node.js 22+(운영은 24 LTS)와 npm이 필요합니다. 현재 Ubuntu 24.04 VM은 `/opt/identity-v-random-bot`에서 `identitybot` 시스템 사용자 및 `identity-v-random-bot.service`로 실행됩니다. VM의 비밀값은 `/etc/identity-v-random-bot.env`(root 전용 권한)에 두고 저장소에 복사하지 않습니다. 현재 VM은 아카이브로 배포했으므로 Git 저장소나 GitHub 인증이 있다고 가정하지 말고 README의 전송 절차를 확인합니다. GitHub 푸시는 VM에 자동으로 배포되지 않습니다.
 
 Discord 작업은 명시적으로 필요하고 사용자가 제공한 설정이 유효할 때만 수행합니다:
 
