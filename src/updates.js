@@ -88,7 +88,8 @@ function translateNotice(text, language) {
   if (!rules) return { text, partial: false };
   // URL과 문장 속 해시태그는 번역 규칙이 건드리지 않도록 가렸다가 되돌립니다.
   const protectedTokens = [];
-  let translated = text.replace(/https?:\/\/\S+|[#＃][^\s#＃]+/g, (token) => {
+  // 전각 공백(U+3000)은 번역 결과에 그대로 남지 않도록 일반 공백으로 바꿉니다.
+  let translated = text.replace(/\u3000/g, ' ').replace(/https?:\/\/\S+|[#＃][^\s#＃]+/g, (token) => {
     protectedTokens.push(token);
     return `\u0002${protectedTokens.length - 1}\u0002`;
   });

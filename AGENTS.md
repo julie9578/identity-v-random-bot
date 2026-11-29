@@ -13,6 +13,7 @@
 - `src/personas.js`: 진영별 인격 목록과 중복 없는 두 인격 조합 선택
 - `src/persona-images.js` 및 `assets/personas/`: 진영·조합별 자체 제작 시계 도식과 첨부파일 선택
 - `src/updates.js` 및 `src/translations.js`: `/업데이트`용 공식 X 게시글 파싱·발췌와 일본어·영어 규칙 기반 부분 번역
+- `src/verb-forms.js`: 일본어 동사 사전형 표에서 て형·〜ている·〜ない·〜たら·관형형 등 활용 번역 규칙을 만들어 `src/translations.js`에 제공
 - `src/news-board.js` 및 `src/channel-cleanup.js`: 전용 채널 상단 `/업데이트` 소식판 찾기와 전용 채널 메시지 정리
 - `src/heartbeat.js`: 선택 사항인 외부 상태 확인 신호(HEALTHCHECK_URL)
 - `src/maps.js`: `/랜덤 맵`이 쓰는 한국어 맵 이름과 모드별 목록(나무위키 기준)

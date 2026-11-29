@@ -188,7 +188,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'src/status.js', 'src/maps.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs', 'scripts/status-tests.cjs', 'scripts/random-extra-tests.cjs']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/verb-forms.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'src/status.js', 'src/maps.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs', 'scripts/status-tests.cjs', 'scripts/random-extra-tests.cjs']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -325,7 +325,48 @@ check('update parsing', () => {
   assert(formatNotice('Her outfit captures the spirit of autumn, a season for literature!', 'en').summary === 'Her outfit captures the spirit of autumn, a season for literature!', 'generic English words inside untranslated sentences must stay as written');
   assert(formatNotice('The Speed Championship starts Thursday at the Shop!', 'en').summary.includes('목요일') && formatNotice('Open the Shop!', 'en').summary.includes('상점'), 'English weekdays and Shop must be translated');
   // 번역 완료율 강화: 일반 어휘·문법 규칙(어느 글에나 나오는 표현)
-  assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마에 した 예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
+  assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마로 한 예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
+  // 번역 규칙 강화(이슈 #37–#63): 동사 활용·조사·관용 표현·이름 — 실제 공식 게시글 원문 기준
+  const issueCases = [
+    ['皆もエマのことを知って', '모두도 엠마 에 대해 알고'],
+    ['もっと好きになってほしいの！', '더 좋아해 줬으면 해!'],
+    ['再び雪の結晶となって——', '다시 눈의 결정이 되어——'],
+    ['子どもの心を温めてくれるよ。', '아이의 마음을 따뜻하게 해 줄 거야.'],
+    ['神戸国際展示場で皆のことを待ってるの！', '고베 국제 전시장에서 모두를 기다리고 있어!'],
+    ['常識では考えられない事件も', '상식에서는 생각할 수 없는 사건도'],
+    ['すべては創られたものに過ぎない。', '모든 것은 만들어진 것에 불과하다.'],
+    ['初めての第五人格は楽しかったかな？', '첫 제5인격은 즐거웠을까?'],
+    ['次は9/26＆27のミニステージでお会いしましょう！', '다음은 9/26·27의 미니 스테이지로 만나요!'],
+    ['11月に誕生日＆記念日を迎えるのは', '11월에 생일과 기념일을 맞이하는 것은'],
+    ['ありがとうございます！', '감사합니다!'],
+    ['毎日たくさんのご来場ありがとうございます！', '매일 많은 방문해 주셔서 감사합니다!'],
+    ['マルチ戦や協力狩りなど', '멀티전이나 협력 사냥 등'],
+    ['リリー・バリエルの誕生日', '릴리 바릴의 생일'],
+    ['イライ・クラークの誕生日', '일라이 클락의 생일'],
+    ['ボンボンの新衣装、', '봉봉의 신규 스킨,'],
+    ['【SSR衣装】ガードNo.26-ゆきのこ', '【SSR 스킨】 수위 26호 - 눈 아이'],
+    ['ウィル三兄弟の記念日', '윌 삼형제의 기념일'],
+    ['ガラテアの記念日', '갈라테이아의 기념일'],
+    ['濃紺のコートを着こなした', '짙은 남색의 코트를 소화했어'],
+    ['無垢ゆえの咎の象徴だ。', '순수 때문에 생긴 죄의 상징이다.'],
+    ['①「感謝祭・私の思い出」', '①「감사제·나의 추억」'],
+    ['遊んでくれたら嬉しいの！', '놀아 주면 기뻐!'],
+    ['ハンタープレイ時のコツを', '감시자 플레이 때의 요령을'],
+  ];
+  for (const [source, expected] of issueCases) {
+    const actual = translateNotice(source, 'jp').text;
+    assert(actual === expected, `Japanese rule regression for ${source}: ${actual}`);
+  }
+  const englishIssueCases = [
+    ['November 26th Maintenance has been completed. Check details here:', '11월 26일 점검이 완료되었습니다. 상세 내용은 여기에서 확인하세요:'],
+    ['Log in to claim 40% off Discount Card, alongside the return of the Thanksgiving Costumes!', '로그인해서 40% 할인 카드를 받으세요. 추수감사절 스킨도 돌아왔어요!'],
+    ['Identity V × Shanghai Animation Film Studio Snow Child crossover starts today!', 'Identity V × Shanghai Animation Film Studio 눈 아이 컬래버레이션이 오늘 시작!'],
+    ['with their outstanding performance', '뛰어난 경기력으로'],
+  ];
+  for (const [source, expected] of englishIssueCases) {
+    const actual = translateNotice(source, 'en').text;
+    assert(actual === expected, `English rule regression for ${source}: ${actual}`);
+  }
   assert(formatNotice('ストーリーPVを大公開！ゲームを遊んでダイスをためよう！', 'jp').summary.startsWith('스토리 PV를 대공개!') && formatNotice('ダイスをためよう', 'jp').summary.includes('주사위'), 'Japanese PV particles, 大公開 and ダイス(주사위) must be translated');
   assert(formatNotice('手記の加筆に新SSR衣装', 'jp').summary.startsWith('수기 작성에 신규 SSR 스킨'), 'Japanese 手記の加筆 and 新+Latin must be translated');
   assert(formatNotice('Cryptic Notes furniture and Emote are in the Little Nightmares collab', 'en').summary === '수기 가구 and 감정 표현 are in the 리틀 나이트메어 컬래버레이션', 'English game terms with Korean names must be translated');
