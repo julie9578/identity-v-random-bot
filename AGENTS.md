@@ -15,6 +15,7 @@
 - `src/updates.js` 및 `src/translations.js`: `/업데이트`용 공식 X 게시글 파싱·발췌와 일본어·영어 규칙 기반 부분 번역
 - `src/news-board.js` 및 `src/channel-cleanup.js`: 전용 채널 상단 `/업데이트` 소식판 찾기와 전용 채널 메시지 정리
 - `src/heartbeat.js`: 선택 사항인 외부 상태 확인 신호(HEALTHCHECK_URL)
+- `src/status.js`: `/상태` 명령(서버 관리자용)의 버전·가동 시간·소식 조회 상태 문구
 - `src/announce-state.js`: 선택 사항인 새 공식 게시글 자동 알림(ANNOUNCE_NEW_POSTS=1)이 마지막으로 알린 게시글 ID를 저장하는 파일 저장소
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터

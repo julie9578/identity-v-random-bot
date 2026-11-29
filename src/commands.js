@@ -4,6 +4,7 @@ const randomCharacterSubcommandName = '캐릭터';
 const randomPersonaSubcommandName = '인격';
 const updateCommandName = '업데이트';
 const channelCommandName = '채널생성';
+const statusCommandName = '상태';
 
 function addFactionOption(option, description) {
   return option
@@ -46,4 +47,12 @@ const channelCommand = new SlashCommandBuilder()
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
   .toJSON();
 
-module.exports = { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };
+const statusCommand = new SlashCommandBuilder()
+  .setName(statusCommandName)
+  .setDescription('봇의 버전, 가동 시간, 소식 조회 상태를 확인합니다(서버 관리자용)')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .setContexts(InteractionContextType.Guild)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
+  .toJSON();
+
+module.exports = { statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };

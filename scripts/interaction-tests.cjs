@@ -71,7 +71,7 @@ async function main() {
     const calls = [];
     const route = global ? 'global-route' : 'guild-route';
     await registerCommands({ global, route }, { post: async (path, options) => calls.push({ path, name: options.body.name }) });
-    const expected = [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }, { path: route, name: '채널생성' }];
+    const expected = [{ path: route, name: '랜덤' }, { path: route, name: '업데이트' }, { path: route, name: '채널생성' }, { path: route, name: '상태' }];
     assert.deepEqual(calls, expected);
   }
   validateCharacterGroups(groups);

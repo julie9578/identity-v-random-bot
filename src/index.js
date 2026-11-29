@@ -28,7 +28,11 @@ const cleanup = createChannelCleanup();
 const announceState = process.env.ANNOUNCE_NEW_POSTS === '1'
   ? createAnnounceState(path.join(process.env.STATE_DIRECTORY || path.join(__dirname, '..', '.state'), 'announced.json'))
   : null;
-const handleInteraction = createInteractionHandler(characterGroups, { announceState });
+const handleInteraction = createInteractionHandler(characterGroups, {
+  announceState,
+  // /상태 명령에 보여 줄 기능 켜짐 여부(heartbeat는 아래에서 만들어지므로 호출 시점에 읽습니다).
+  statusFlags: () => ({ announce: Boolean(announceState), heartbeat: heartbeat.enabled }),
+});
 
 // 전용 채널 상단 소식판을 X 소식 캐시 주기(1시간)에 맞춰 갱신합니다.
 const refreshBoards = () => handleInteraction.refreshNewsBoards(client.channels.cache.filter(isDedicatedChannel).values())

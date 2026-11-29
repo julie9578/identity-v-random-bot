@@ -152,7 +152,9 @@ function createCachedXPostsFetcher(fetchPosts = fetchLatestXPosts, options = {})
   const flights = new Map();
   const now = options.now || Date.now;
   const cacheTtl = options.ttlMs ?? X_CACHE_TTL_MS;
-  return function getCachedXPosts(language = 'kr') {
+  // 언어별 마지막 조회 성공·실패 시각(/상태 명령에서 보여 줍니다). 실패 메시지는 짧게만 남깁니다.
+  const stats = new Map();
+  function getCachedXPosts(language = 'kr') {
     const currentTime = now();
     const cache = caches.get(language);
     if (cache && currentTime >= cache.fetchedAt && currentTime - cache.fetchedAt < cacheTtl) {
@@ -161,11 +163,17 @@ function createCachedXPostsFetcher(fetchPosts = fetchLatestXPosts, options = {})
     if (flights.has(language)) return flights.get(language);
     const inFlight = Promise.resolve().then(() => fetchPosts(fetch, new Date(), language)).then((posts) => {
       caches.set(language, { posts, fetchedAt: now() });
+      stats.set(language, { ...(stats.get(language) || {}), okAt: now() });
       return posts;
+    }).catch((error) => {
+      stats.set(language, { ...(stats.get(language) || {}), failedAt: now(), error: String(error?.message || error).slice(0, 80) });
+      throw error;
     }).finally(() => { flights.delete(language); });
     flights.set(language, inFlight);
     return inFlight;
-  };
+  }
+  getCachedXPosts.stats = () => new Map(stats);
+  return getCachedXPosts;
 }
 
 function stripWiki(text) {

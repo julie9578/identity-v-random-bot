@@ -78,6 +78,8 @@ check('Discord slash command definition', () => {
   const { updateCommand, updateCommandName, channelCommand, channelCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(updateCommand.name === updateCommandName && updateCommand.description, 'update command missing');
   assert(channelCommand.name === channelCommandName, 'channel creation command missing');
+  const { statusCommand, statusCommandName } = require(path.join(root, 'src', 'commands.js'));
+  assert(statusCommand.name === statusCommandName && statusCommand.default_member_permissions, 'status command must exist and require server management permission');
 });
 
 check('persona data and random combinations', () => {
@@ -175,7 +177,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'src/status.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs', 'scripts/status-tests.cjs']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -189,6 +191,11 @@ check('interaction handling and error recovery', () => {
 check('dedicated channel cleanup', () => {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'channel-cleanup-tests.cjs')], { encoding: 'utf8' });
   assert(result.status === 0, result.stderr || result.stdout || 'channel cleanup tests failed');
+});
+
+check('status command', () => {
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'status-tests.cjs')], { encoding: 'utf8' });
+  assert(result.status === 0, result.stderr || result.stdout || 'status command tests failed');
 });
 
 check('new post announcements', () => {

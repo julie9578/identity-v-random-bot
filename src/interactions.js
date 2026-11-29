@@ -1,5 +1,5 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, channelCommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, channelCommandName, statusCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
@@ -7,6 +7,7 @@ const { X_PROFILES, profileTranslation, createCachedXPostsFetcher, fetchLatestXP
 const { inviteUrl } = require('./invite');
 const { boardLanguage, findNewsBoard } = require('./news-board');
 const { CHANNEL_NAME, isDedicatedChannel } = require('./channel-cleanup');
+const { buildStatus, readVersion } = require('./status');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 const UPDATE_NOTICE_DELETE_MS = 5 * 1000;
@@ -216,12 +217,32 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   const handleInteraction = async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && interaction.customId?.startsWith('news:') && Object.hasOwn(X_PROFILES, interaction.customId.slice(5));
-    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName].includes(interaction.commandName))) return;
+    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName, statusCommandName].includes(interaction.commandName))) return;
 
     try {
       if (isNewsButton) {
         await interaction.deferUpdate();
         await showNews(interaction, interaction.customId.slice(5));
+        return;
+      }
+      if (interaction.commandName === statusCommandName) {
+        // 서버 관리 권한이 있는 사람에게만, 본인에게만 보이게 응답합니다.
+        if (!interaction.inGuild?.() || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+          await interaction.reply({ content: '이 명령어는 서버 관리 권한이 있는 사람만 사용할 수 있어요.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        await interaction.reply({
+          content: buildStatus({
+            version: options.versionText || readVersion(),
+            uptimeSeconds: options.uptimeSeconds ? options.uptimeSeconds() : process.uptime(),
+            ping: interaction.client?.ws?.ping,
+            guilds: interaction.client?.guilds?.cache?.size,
+            stats: fetchUpdate.stats(),
+            flags: options.statusFlags ? options.statusFlags() : { announce: Boolean(announceState) },
+          }),
+          flags: MessageFlags.Ephemeral,
+          allowedMentions: { parse: [] },
+        });
         return;
       }
       if (interaction.commandName === channelCommandName) {
