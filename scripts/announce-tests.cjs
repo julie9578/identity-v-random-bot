@@ -254,9 +254,93 @@ function handlerWith(posts, state, extra = {}) {
   const saveFails = notifyInteraction('켜기', { channels: [channel()] });
   await handler(saveFails);
   assert.match(lastText(saveFails), /저장하지 못했어요/);
+  const failingOffState = { ...memoryState({ 'settings:g1': { enabled: true } }), set: () => false };
+  ({ handler } = handlerWith([post(300)], failingOffState));
   const failingOff = notifyInteraction('끄기', { channels: [channel()] });
   await handler(failingOff);
   assert.match(lastText(failingOff), /저장하지 못했어요/);
+
+  // 12) 모든 /알림 응답은 본인에게만 보이고 닫기 버튼이 있습니다.
+  const hasDismiss = (interaction) => {
+    const payload = interaction.replies.at(-1)[1];
+    const button = payload.components?.[0]?.components?.[0]?.data;
+    return button?.custom_id === 'notify:dismiss' && button.label === '닫기';
+  };
+  const everyReplyIsPrivate = (interaction) => interaction.replies.filter((entry) => entry[0] === 'reply' || entry[0] === 'defer').every((entry) => entry[1].flags === MessageFlags.Ephemeral);
+
+  // 상태 확인(누구나)
+  state = startsOff();
+  ({ handler } = handlerWith([post(300)], state));
+  for (const options of [{ admin: false }, { admin: true }]) {
+    const check = notifyInteraction('상태', { ...options, channels: [channel()] });
+    await handler(check);
+    assert.ok(hasDismiss(check), 'the status reply must have a close button');
+    assert.ok(everyReplyIsPrivate(check), 'the status reply must only be visible to the requester');
+  }
+
+  // 관리자가 아닌 사람이 켜기·끄기를 쓰면: 본인에게만 보이는 거절 + 닫기 버튼, 설정은 그대로
+  for (const subcommand of ['켜기', '끄기']) {
+    const denied = notifyInteraction(subcommand, { admin: false, channels: [channel()] });
+    await handler(denied);
+    assert.ok(hasDismiss(denied), 'the refusal must have a close button');
+    assert.ok(everyReplyIsPrivate(denied), 'the refusal must only be visible to the requester');
+    assert.match(lastText(denied), /서버 관리 권한이 있는 사람만/);
+  }
+  assert.deepEqual(state.data['settings:g1'], { enabled: false });
+
+  // 서버 관리자가 켜기·끄기를 쓰면 그 상태로 바뀝니다(응답도 본인에게만, 닫기 버튼 포함).
+  const adminOn = notifyInteraction('켜기', { channels: [channel()] });
+  await handler(adminOn);
+  assert.deepEqual(state.data['settings:g1'], { enabled: true }, 'an admin turning it on must switch it on');
+  assert.ok(hasDismiss(adminOn) && everyReplyIsPrivate(adminOn));
+
+  // 이미 켜져 있을 때 켜기: 이미 켜져 있다고만 알리고 아무것도 바꾸지 않습니다(본인에게만, 닫기 버튼 포함).
+  state.data['channel-1'] = { kr: '777' };
+  const sentBefore = state.data;
+  const alreadyOn = notifyInteraction('켜기', { channels: [channel()] });
+  await handler(alreadyOn);
+  assert.match(lastText(alreadyOn), /이미 켜져 있는 상태/);
+  assert.ok(hasDismiss(alreadyOn), 'the already-on reply must have a close button');
+  assert.ok(everyReplyIsPrivate(alreadyOn), 'the already-on reply must only be visible to the requester');
+  assert.equal(alreadyOn.replies.filter((entry) => entry[0] === 'defer').length, 0, 'nothing is processed when it is already on');
+  assert.deepEqual(state.data['settings:g1'], { enabled: true });
+  assert.deepEqual(sentBefore['channel-1'], { kr: '777' }, 'the baseline must not be touched when it is already on');
+  // 관리자가 아닌 사람이 이미 켜진 상태에서 켜기를 쓰면 이미 켜졌다는 안내가 아니라 권한 안내가 나옵니다.
+  const memberOn = notifyInteraction('켜기', { admin: false, channels: [channel()] });
+  await handler(memberOn);
+  assert.match(lastText(memberOn), /서버 관리 권한이 있는 사람만/);
+
+  // 관리자가 끄기 → 꺼짐, 다시 끄기 → 이미 꺼져 있음
+  const adminOff = notifyInteraction('끄기', { channels: [channel()] });
+  await handler(adminOff);
+  assert.deepEqual(state.data['settings:g1'], { enabled: false }, 'an admin turning it off must switch it off');
+  assert.ok(hasDismiss(adminOff) && everyReplyIsPrivate(adminOff));
+  const alreadyOff = notifyInteraction('끄기', { channels: [channel()] });
+  await handler(alreadyOff);
+  assert.match(lastText(alreadyOff), /이미 꺼져 있는 상태/);
+  assert.ok(hasDismiss(alreadyOff) && everyReplyIsPrivate(alreadyOff));
+
+  // 13) 닫기 버튼: 응답을 지웁니다. 지우지 못하면 Discord의 "메시지 닫기"를 쓰라고 안내합니다.
+  function dismissButton({ failDelete = false, failFollowUp = false } = {}) {
+    const calls = [];
+    return {
+      calls,
+      isChatInputCommand: () => false,
+      isButton: () => true,
+      customId: 'notify:dismiss',
+      async deferUpdate() { calls.push('deferUpdate'); },
+      async deleteReply() { calls.push('deleteReply'); if (failDelete) throw new Error('unknown message'); },
+      async followUp(payload) { calls.push(['followUp', payload]); if (failFollowUp) throw new Error('expired'); },
+    };
+  }
+  const closing = dismissButton();
+  await handler(closing);
+  assert.deepEqual(closing.calls, ['deferUpdate', 'deleteReply'], 'the close button must delete the private reply');
+  const closeFails = dismissButton({ failDelete: true });
+  await handler(closeFails);
+  assert.match(closeFails.calls.at(-1)[1].content, /메시지 닫기/);
+  assert.equal(closeFails.calls.at(-1)[1].flags, MessageFlags.Ephemeral);
+  await handler(dismissButton({ failDelete: true, failFollowUp: true })); // 모두 실패해도 예외를 던지지 않습니다.
 
   console.log('PASS announcement tests');
 })().catch((error) => {

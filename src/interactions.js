@@ -11,6 +11,9 @@ const { buildStatus, readVersion } = require('./status');
 const { pickMap } = require('./maps');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
+// /알림 응답은 모두 실행한 사람에게만 보이고, 이 닫기 버튼(또는 Discord의 "메시지 닫기")으로 닫을 수 있습니다.
+const DISMISS_BUTTON_ID = 'notify:dismiss';
+const dismissRow = () => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(DISMISS_BUTTON_ID).setLabel('닫기').setStyle(ButtonStyle.Secondary))];
 // /알림이 어떤 기능인지 설명하는 문구(켜기·끄기·상태 응답에 함께 보여 줍니다).
 const NOTIFY_EXPLANATION = '이 기능은 공식 X 계정(채널 상단 소식판에 선택된 언어)에 새 게시글이 올라오면 전용 채널에 요약(일본어·영어는 부분 번역)과 원본 링크를 자동으로 올려 줘요. 새 글이 올라온 뒤 최대 1~2시간 안에 도착하고, 한 번에 최대 3개까지 올라와요.';
 const UPDATE_NOTICE_DELETE_MS = 5 * 1000;
@@ -287,29 +290,48 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   const handleInteraction = async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && interaction.customId?.startsWith('news:') && Object.hasOwn(X_PROFILES, interaction.customId.slice(5));
-    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName, statusCommandName, notifyCommandName].includes(interaction.commandName))) return;
+    const isDismissButton = Boolean(interaction.isButton?.() && interaction.customId === DISMISS_BUTTON_ID);
+    if (!isNewsButton && !isDismissButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName, statusCommandName, notifyCommandName].includes(interaction.commandName))) return;
 
     try {
+      if (isDismissButton) {
+        // 나만 볼 수 있는 응답을 지웁니다. 지우지 못하면 Discord의 "메시지 닫기"를 쓰라고 안내합니다.
+        try {
+          await interaction.deferUpdate();
+          await interaction.deleteReply();
+        } catch {
+          try {
+            await interaction.followUp({ content: '메시지를 닫지 못했어요. 메시지 아래의 "메시지 닫기"를 눌러 주세요.', flags: MessageFlags.Ephemeral });
+          } catch {
+            // 이미 닫혔거나 시간이 지났다면 할 일이 없습니다.
+          }
+        }
+        return;
+      }
       if (isNewsButton) {
         await interaction.deferUpdate();
         await showNews(interaction, interaction.customId.slice(5));
         return;
       }
       if (interaction.commandName === notifyCommandName) {
-        // 상태 확인은 서버의 누구나 할 수 있고, 켜기·끄기는 서버 관리 권한이 있는 사람(서버장 포함)만 할 수 있습니다.
-        // Discord는 하위 명령마다 기본 권한을 걸 수 없어서 여기서 확인합니다. 응답은 모두 본인에게만 보입니다.
+        // 켜져 있는지 보는 상태 확인은 서버의 누구나 할 수 있고, 켜기·끄기는 서버 관리 권한이 있는 사람(서버장 포함)만 할 수 있습니다.
+        // Discord는 하위 명령마다 기본 권한을 걸 수 없어서 여기서 확인합니다.
+        // 모든 응답은 실행한 사람에게만 보이며, 닫기 버튼(또는 Discord의 "메시지 닫기")으로 나중에 닫을 수 있습니다.
         const ephemeral = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
+        const say = (content) => (interaction.deferred || interaction.replied
+          ? interaction.editReply({ content, components: dismissRow() })
+          : interaction.reply({ content, components: dismissRow(), ...ephemeral }));
         if (!interaction.inGuild?.() || !interaction.guild) {
-          await interaction.reply({ content: '이 명령어는 서버에서만 사용할 수 있어요.', ...ephemeral });
+          await say('이 명령어는 서버에서만 사용할 수 있어요.');
           return;
         }
         const action = interaction.options.getSubcommand(false);
         if (action !== notifyStatusSubcommandName && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-          await interaction.reply({ content: '알림을 켜고 끄는 것은 서버 관리 권한이 있는 사람만 할 수 있어요. 서버 관리자에게 요청해 주세요. 켜져 있는지는 `/알림 상태`로 누구나 확인할 수 있어요.', ...ephemeral });
+          await say('알림을 켜고 끄는 것은 서버 관리 권한이 있는 사람만 할 수 있어요. 서버 관리자에게 요청해 주세요. 켜져 있는지는 `/알림 상태`로 누구나 확인할 수 있어요.');
           return;
         }
         if (!announceState) {
-          await interaction.reply({ content: '이 봇에서는 새 소식 자동 알림을 쓸 수 없어요(설정을 저장할 곳이 없어요).', ...ephemeral });
+          await say('이 봇에서는 새 소식 자동 알림을 쓸 수 없어요(설정을 저장할 곳이 없어요).');
           return;
         }
         const guildId = interaction.guildId || interaction.guild.id;
@@ -318,20 +340,31 @@ function createInteractionHandler(characterGroups, options = {}) {
         const dedicated = channels.find((channel) => channel && isDedicatedChannel(channel));
         const where = dedicated ? `<#${dedicated.id}>` : `#${channelName}`;
         if (action === notifyStatusSubcommandName) {
-          await interaction.reply({ content: `새 소식 자동 알림은 이 서버에서 **${enabled ? '켜져' : '꺼져'} 있어요.** ${enabled ? `새 공식 게시글이 ${where}에 올라와요.` : '`/알림 켜기`로 켤 수 있어요.'}\n${NOTIFY_EXPLANATION}`, ...ephemeral });
+          await say(`새 소식 자동 알림은 이 서버에서 **${enabled ? '켜져' : '꺼져'} 있어요.** ${enabled ? `새 공식 게시글이 ${where}에 올라와요.` : '서버 관리자가 `/알림 켜기`로 켤 수 있어요.'}\n${NOTIFY_EXPLANATION}`);
+          return;
+        }
+        if (action !== notifyOnSubcommandName && action !== notifyOffSubcommandName) {
+          await say('켜기, 끄기, 상태 중에서 선택해 주세요.');
+          return;
+        }
+        // 이미 원하는 상태이면 아무것도 바꾸지 않고 알려 줍니다.
+        if (action === notifyOnSubcommandName && enabled) {
+          await say(`새 소식 자동 알림은 **이미 켜져 있는 상태**예요. 새 공식 게시글이 ${where}에 올라와요. 끄려면 \`/알림 끄기\`를 사용해 주세요.`);
+          return;
+        }
+        if (action === notifyOffSubcommandName && !enabled) {
+          await say('새 소식 자동 알림은 **이미 꺼져 있는 상태**예요. 켜려면 `/알림 켜기`를 사용해 주세요.');
           return;
         }
         if (action === notifyOffSubcommandName) {
           const saved = announceState.set(settingsKey(guildId), { enabled: false });
-          await interaction.reply({ content: saved === false ? '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' : '새 소식 자동 알림을 껐어요. 이제 새 공식 게시글이 전용 채널에 자동으로 올라오지 않아요. `/업데이트`로는 언제든 직접 확인할 수 있어요.', ...ephemeral });
-          return;
-        }
-        if (action !== notifyOnSubcommandName) {
-          await interaction.reply({ content: '켜기, 끄기, 상태 중에서 선택해 주세요.', ...ephemeral });
+          await say(saved === false
+            ? '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+            : '새 소식 자동 알림을 껐어요. 이제 새 공식 게시글이 전용 채널에 자동으로 올라오지 않아요. `/업데이트`로는 언제든 직접 확인할 수 있어요.');
           return;
         }
         if (!dedicated) {
-          await interaction.reply({ content: `알림을 올릴 전용 채널(#${channelName})이 없어요. 먼저 \`/채널생성\`으로 만들어 주세요.`, ...ephemeral });
+          await say(`알림을 올릴 전용 채널(#${channelName})이 없어요. 먼저 \`/채널생성\`으로 만들어 주세요.`);
           return;
         }
         await interaction.deferReply(ephemeral);
@@ -341,20 +374,18 @@ function createInteractionHandler(characterGroups, options = {}) {
         await announceNewPosts(dedicated, language, { baselineOnly: true }).catch(() => logError('새 소식 알림의 기준 게시글을 저장하지 못했습니다.'));
         const saved = announceState.set(settingsKey(guildId), { enabled: true });
         if (saved === false) {
-          await interaction.editReply({ content: '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+          await say('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
           return;
         }
         const permissions = typeof dedicated.permissionsFor === 'function' ? dedicated.permissionsFor(dedicated.client?.user) : null;
         const cannotSend = permissions && !permissions.has(PermissionFlagsBits.SendMessages);
-        await interaction.editReply({
-          content: [
-            `새 소식 자동 알림을 켰어요. 이제부터 ${where}에 소식판에 선택된 언어(**${X_PROFILES[language].label}**)의 새 공식 게시글이 올라와요.`,
-            board ? '' : '⚠️ 채널 상단 소식판이 없어서 알림이 올라오지 않아요. 채널에서 `/업데이트`를 실행해 소식판을 만들어 주세요.',
-            cannotSend ? '⚠️ 봇에 이 채널의 메시지 보내기 권한이 없어요. 권한을 확인해 주세요.' : '',
-            NOTIFY_EXPLANATION,
-            '올라오는 계정의 언어는 소식판의 언어 버튼으로 바꿀 수 있어요.',
-          ].filter(Boolean).join('\n'),
-        });
+        await say([
+          `새 소식 자동 알림을 켰어요. 이제부터 ${where}에 소식판에 선택된 언어(**${X_PROFILES[language].label}**)의 새 공식 게시글이 올라와요.`,
+          board ? '' : '⚠️ 채널 상단 소식판이 없어서 알림이 올라오지 않아요. 채널에서 `/업데이트`를 실행해 소식판을 만들어 주세요.',
+          cannotSend ? '⚠️ 봇에 이 채널의 메시지 보내기 권한이 없어요. 권한을 확인해 주세요.' : '',
+          NOTIFY_EXPLANATION,
+          '올라오는 계정의 언어는 소식판의 언어 버튼으로 바꿀 수 있어요.',
+        ].filter(Boolean).join('\n'));
         return;
       }
       if (interaction.commandName === statusCommandName) {
