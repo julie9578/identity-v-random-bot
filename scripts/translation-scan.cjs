@@ -90,6 +90,18 @@ function githubToken() {
   }
 }
 
+// GitHub가 알려 주는 토큰 만료 시각(fine-grained 토큰)을 기억해 두었다가 임박하면 이슈로 알립니다.
+let tokenExpiry = null;
+const OPS_LABEL = 'ops-alert';
+const TOKEN_WARNING_DAYS = 14;
+
+// "2027-02-26 00:00:00 UTC" 형식의 만료 시각까지 남은 일수(소수)를 돌려줍니다. 알 수 없으면 null.
+function tokenDaysLeft(header, now = Date.now()) {
+  if (!header) return null;
+  const time = Date.parse(String(header).trim().replace(' UTC', 'Z').replace(' ', 'T'));
+  return Number.isNaN(time) ? null : (time - now) / 86400000;
+}
+
 async function github(method, route, body, { allow = [] } = {}) {
   const response = await fetch(`https://api.github.com/repos/${REPOSITORY}${route}`, {
     method,
@@ -103,6 +115,7 @@ async function github(method, route, body, { allow = [] } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  tokenExpiry = response.headers.get('github-authentication-token-expiration') || tokenExpiry;
   if (!response.ok && !allow.includes(response.status)) throw new Error(`GitHub API ${method} ${route} → HTTP ${response.status}`);
   return response.status === 204 ? null : response.json().catch(() => null);
 }
@@ -124,6 +137,34 @@ async function existingPostIds(label = ISSUE_LABEL) {
 async function ensureLabel(name = ISSUE_LABEL, color = 'fbca04', description = '번역 규칙이 놓친 표현') {
   // 이미 있으면 422이므로 무시합니다.
   await github('POST', '/labels', { name, color, description }, { allow: [422] });
+}
+
+// 운영 문제(점검 실패, 토큰 만료 임박)를 `ops-alert` 이슈로 알립니다. 같은 제목의 열린 이슈가 있으면 다시 만들지 않으며,
+// 알림 자체가 실패해도 점검을 막지 않습니다(GitHub에 닿지 않으면 알릴 방법이 없습니다).
+async function raiseOpsAlert(title, body) {
+  try {
+    await ensureLabel(OPS_LABEL, 'b60205', '번역 점검·봇 운영 알림');
+    const open = await github('GET', `/issues?labels=${OPS_LABEL}&state=open&per_page=50`);
+    if ((open || []).some((issue) => !issue.pull_request && issue.title === title)) return null;
+    const issue = await github('POST', '/issues', { title, body, labels: [OPS_LABEL] });
+    console.log(`운영 알림 이슈 생성: ${issue.html_url}`);
+    return issue.html_url;
+  } catch (error) {
+    console.error(`운영 알림을 올리지 못했습니다: ${error.message}`);
+    return null;
+  }
+}
+
+// 선택 사항: HEALTHCHECK_SCAN_URL(Healthchecks.io 형식)에 성공 신호나 실패 신호(/fail)를 보냅니다. 주소는 비밀이라 기록하지 않습니다.
+async function pingHealthcheck(success) {
+  const base = process.env.HEALTHCHECK_SCAN_URL;
+  if (!base) return false;
+  try {
+    const response = await fetch(success ? base : `${base.replace(/\/$/, '')}/fail`, { signal: AbortSignal.timeout(10000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 // 새 생존자·감시자 출시를 알리는 게시글인지 찾습니다. 이미 characters.json에 있는 캐릭터는 제외합니다.
@@ -243,6 +284,16 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (!report.length) {
     console.error('읽은 게시글이 없습니다.');
+    if (failures === ACCOUNTS.length && !dryRun) {
+      await raiseOpsAlert('운영 알림: 번역 점검이 X 게시글을 읽지 못함', [
+        '일본어·영어·엠마 소식 세 계정 모두에서 게시글을 읽지 못했습니다(점검 서비스 로그의 `::warning` 줄에 원인이 있습니다).',
+        '',
+        '- X가 접속을 막았거나(HTTP 403/429) 페이지 구조가 바뀌었을 수 있습니다.',
+        '- VM에서 `sudo journalctl -u identity-v-translation-scan.service -n 50`으로 확인하세요.',
+        '',
+        '원인을 해결한 뒤 이 이슈를 닫으면 됩니다.',
+      ].join('\n'));
+    }
     return failures === ACCOUNTS.length ? 1 : 0;
   }
   if (archiveFile) {
@@ -277,11 +328,40 @@ async function main(argv = process.argv.slice(2)) {
     console.log(`새 캐릭터 이슈 생성: ${url}`);
   }
   console.log(`새 캐릭터 이슈 ${newCharacterIssues}개`);
+
+  // 점검용 토큰이 곧 만료되면 알립니다(만료되면 점검이 조용히 멈춥니다).
+  const daysLeft = tokenDaysLeft(tokenExpiry);
+  if (daysLeft !== null && daysLeft <= TOKEN_WARNING_DAYS) {
+    await raiseOpsAlert('운영 알림: 점검용 GitHub 토큰 만료 임박', [
+      `번역 점검이 쓰는 GitHub 토큰이 약 ${Math.max(0, Math.ceil(daysLeft))}일 뒤(${tokenExpiry})에 만료됩니다. 만료되면 이슈를 올리지 못해 점검이 멈춥니다.`,
+      '',
+      '1. https://github.com/settings/personal-access-tokens/new 에서 같은 설정(이 저장소만, Issues Read and write)으로 새 토큰을 만듭니다.',
+      '2. VM에서 `sudoedit /etc/identity-v-translation-scan.env`로 `GITHUB_TOKEN=` 값을 바꿉니다.',
+      '3. 이전 토큰을 폐기하고 이 이슈를 닫습니다.',
+    ].join('\n'));
+  }
   return 0;
 }
 
+// 점검을 실행하고, 실패하면 운영 알림 이슈와 외부 상태 확인 실패 신호를 남깁니다(--dry-run은 알리지 않습니다).
+async function run() {
+  const dryRun = process.argv.includes('--dry-run');
+  let code;
+  try {
+    code = await main();
+  } catch (error) {
+    console.error(error.message);
+    if (!dryRun) {
+      await raiseOpsAlert('운영 알림: 번역 점검 실행 오류', `번역 점검이 오류로 끝났습니다.\n\n\`${String(error.message).slice(0, 300)}\`\n\nVM에서 \`sudo journalctl -u identity-v-translation-scan.service -n 50\`으로 확인하세요. 원인을 해결한 뒤 이 이슈를 닫으면 됩니다.`);
+    }
+    code = 1;
+  }
+  if (!dryRun) await pingHealthcheck(code === 0);
+  return code;
+}
+
 if (require.main === module) {
-  main().then((code) => { process.exitCode = code; }, (error) => { console.error(error.message); process.exitCode = 1; });
+  run().then((code) => { process.exitCode = code; });
 }
 
 // 누적 게시글 중 번역 후 일본어(가나·한자)나 확인이 필요한 용어가 남지 않은 글의 비율입니다. 규칙 보강 효과를 숫자로 봅니다.
@@ -311,4 +391,4 @@ function coverageSummary(records) {
   }).join(', ');
 }
 
-module.exports = { appendArchive, coverage, coverageSummary, findGaps, findNewCharacter, issueBody, readArchive };
+module.exports = { appendArchive, coverage, coverageSummary, findGaps, findNewCharacter, issueBody, readArchive, tokenDaysLeft };

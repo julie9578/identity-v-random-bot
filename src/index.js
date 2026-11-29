@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Client, Events, GatewayIntentBits } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('./interactions');
 const { createChannelCleanup, isDedicatedChannel } = require('./channel-cleanup');
+const { createHeartbeat } = require('./heartbeat');
 
 const NEWS_BOARD_REFRESH_MS = 60 * 60 * 1000;
 
@@ -27,10 +28,18 @@ const handleInteraction = createInteractionHandler(characterGroups);
 const refreshBoards = () => handleInteraction.refreshNewsBoards(client.channels.cache.filter(isDedicatedChannel).values())
   .catch(() => console.error('전용 채널 소식판 갱신 중 오류가 발생했습니다.'));
 
+// 선택 사항: HEALTHCHECK_URL을 설정하면 5분마다 외부 상태 확인 서비스에 신호를 보냅니다(봇이 꺼지면 그 서비스가 알려 줍니다).
+const heartbeat = createHeartbeat({
+  url: process.env.HEALTHCHECK_URL,
+  isReady: () => client.isReady(),
+  logError: (message) => console.error(message),
+});
+
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`${readyClient.user.tag} 봇이 준비되었습니다.`);
   refreshBoards();
   setInterval(refreshBoards, NEWS_BOARD_REFRESH_MS);
+  if (heartbeat.start()) console.log('외부 상태 확인 신호를 켰습니다.');
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
