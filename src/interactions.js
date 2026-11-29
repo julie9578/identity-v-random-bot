@@ -11,6 +11,8 @@ const { buildStatus, readVersion } = require('./status');
 const { pickMap } = require('./maps');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
+// /알림이 어떤 기능인지 설명하는 문구(켜기·끄기·상태 응답에 함께 보여 줍니다).
+const NOTIFY_EXPLANATION = '이 기능은 공식 X 계정(채널 상단 소식판에 선택된 언어)에 새 게시글이 올라오면 전용 채널에 요약(일본어·영어는 부분 번역)과 원본 링크를 자동으로 올려 줘요. 새 글이 올라온 뒤 최대 1~2시간 안에 도착하고, 한 번에 최대 3개까지 올라와요.';
 const UPDATE_NOTICE_DELETE_MS = 5 * 1000;
 
 const characterEmojis = new Map([
@@ -311,12 +313,12 @@ function createInteractionHandler(characterGroups, options = {}) {
         const dedicated = channels.find((channel) => channel && isDedicatedChannel(channel));
         const where = dedicated ? `<#${dedicated.id}>` : `#${channelName}`;
         if (action === notifyStatusSubcommandName) {
-          await interaction.reply({ content: `새 소식 자동 알림은 이 서버에서 **${enabled ? '켜져' : '꺼져'} 있어요.** ${enabled ? `새 공식 게시글이 ${where}에 올라와요.` : '`/알림 켜기`로 켤 수 있어요.'}`, ...ephemeral });
+          await interaction.reply({ content: `새 소식 자동 알림은 이 서버에서 **${enabled ? '켜져' : '꺼져'} 있어요.** ${enabled ? `새 공식 게시글이 ${where}에 올라와요.` : '`/알림 켜기`로 켤 수 있어요.'}\n${NOTIFY_EXPLANATION}`, ...ephemeral });
           return;
         }
         if (action === notifyOffSubcommandName) {
           const saved = announceState.set(settingsKey(guildId), { enabled: false });
-          await interaction.reply({ content: saved === false ? '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' : '새 소식 자동 알림을 껐어요.', ...ephemeral });
+          await interaction.reply({ content: saved === false ? '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' : '새 소식 자동 알림을 껐어요. 이제 새 공식 게시글이 전용 채널에 자동으로 올라오지 않아요. `/업데이트`로는 언제든 직접 확인할 수 있어요.', ...ephemeral });
           return;
         }
         if (action !== notifyOnSubcommandName) {
@@ -344,7 +346,8 @@ function createInteractionHandler(characterGroups, options = {}) {
             `새 소식 자동 알림을 켰어요. 이제부터 ${where}에 소식판에 선택된 언어(**${X_PROFILES[language].label}**)의 새 공식 게시글이 올라와요.`,
             board ? '' : '⚠️ 채널 상단 소식판이 없어서 알림이 올라오지 않아요. 채널에서 `/업데이트`를 실행해 소식판을 만들어 주세요.',
             cannotSend ? '⚠️ 봇에 이 채널의 메시지 보내기 권한이 없어요. 권한을 확인해 주세요.' : '',
-            '알림은 새 게시글이 올라온 뒤 최대 1~2시간 안에 도착해요. 언어는 소식판의 언어 버튼으로 바꿀 수 있어요.',
+            NOTIFY_EXPLANATION,
+            '올라오는 계정의 언어는 소식판의 언어 버튼으로 바꿀 수 있어요.',
           ].filter(Boolean).join('\n'),
         });
         return;

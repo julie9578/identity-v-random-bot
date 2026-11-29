@@ -82,13 +82,13 @@ const statusCommand = new SlashCommandBuilder()
 
 const notifyCommand = new SlashCommandBuilder()
   .setName(notifyCommandName)
-  .setDescription('전용 채널에 새 공식 소식을 자동으로 올릴지 설정합니다(서버 관리자용)')
+  .setDescription('공식 X 계정의 새 게시글을 전용 채널에 자동으로 올리는 기능을 켜고 끕니다(서버 관리자용)')
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .setContexts(InteractionContextType.Guild)
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
-  .addSubcommand((subcommand) => subcommand.setName(notifyOnSubcommandName).setDescription('새 공식 게시글을 전용 채널에 자동으로 올립니다'))
-  .addSubcommand((subcommand) => subcommand.setName(notifyOffSubcommandName).setDescription('새 소식 자동 알림을 끕니다'))
-  .addSubcommand((subcommand) => subcommand.setName(notifyStatusSubcommandName).setDescription('새 소식 자동 알림이 켜져 있는지 확인합니다'))
+  .addSubcommand((subcommand) => subcommand.setName(notifyOnSubcommandName).setDescription('소식판에 선택된 언어의 새 공식 게시글을 요약해 전용 채널에 자동으로 올립니다'))
+  .addSubcommand((subcommand) => subcommand.setName(notifyOffSubcommandName).setDescription('새 공식 게시글을 전용 채널에 자동으로 올리는 기능을 끕니다'))
+  .addSubcommand((subcommand) => subcommand.setName(notifyStatusSubcommandName).setDescription('새 공식 게시글 자동 게시 기능이 이 서버에서 켜져 있는지 확인합니다'))
   .toJSON();
 
 module.exports = { notifyCommand, notifyCommandName, notifyOnSubcommandName, notifyOffSubcommandName, notifyStatusSubcommandName, statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };

@@ -194,6 +194,7 @@ function handlerWith(posts, state, extra = {}) {
   const statusOff = notifyInteraction('상태', { channels: [channel()] });
   await handler(statusOff);
   assert.match(lastText(statusOff), /꺼져 있어요/);
+  assert.match(lastText(statusOff), /새 게시글이 올라오면 전용 채널에 요약.*원본 링크를 자동으로 올려 줘요/, 'the status reply must explain what the feature does');
 
   // 전용 채널이 없으면 켜지 않고 /채널생성을 안내
   const noChannel = notifyInteraction('켜기');
@@ -212,6 +213,7 @@ function handlerWith(posts, state, extra = {}) {
   assert.equal(turnOn.replies[0][1].flags, MessageFlags.Ephemeral);
   assert.match(lastText(turnOn), /새 소식 자동 알림을 켰어요/);
   assert.match(lastText(turnOn), /한국어/);
+  assert.match(lastText(turnOn), /원본 링크를 자동으로 올려 줘요.*최대 1~2시간.*최대 3개/, 'turning on must explain what will be posted and how often');
 
   // 켠 뒤 새 글이 생기면 올라오고, 끄면 올라오지 않음
   ({ handler } = handlerWith([post(400), post(300)], state));
@@ -221,6 +223,7 @@ function handlerWith(posts, state, extra = {}) {
   await handler(turnOff);
   assert.deepEqual(state.data['settings:g1'], { enabled: false });
   assert.match(lastText(turnOff), /껐어요/);
+  assert.match(lastText(turnOff), /자동으로 올라오지 않아요/, 'turning off must say what stops');
   ({ handler } = handlerWith([post(500), post(400)], state));
   await handler.refreshNewsBoards([dedicated]);
   assert.equal(dedicated.sent.length, 1, 'no announcements after turning off');

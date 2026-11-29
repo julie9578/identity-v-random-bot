@@ -80,6 +80,13 @@ check('Discord slash command definition', () => {
   assert(channelCommand.name === channelCommandName, 'channel creation command missing');
   const { statusCommand, statusCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(statusCommand.name === statusCommandName && statusCommand.default_member_permissions, 'status command must exist and require server management permission');
+  // Discord는 명령·하위 명령·옵션 설명을 100자까지만 허용하므로, 넘으면 등록이 실패합니다.
+  const allCommands = require(path.join(root, 'src', 'commands.js'));
+  const walkDescriptions = (node, where) => {
+    assert(typeof node.description === 'string' && node.description.length >= 1 && node.description.length <= 100, `${where} description must be 1-100 characters (got ${node.description?.length})`);
+    for (const option of node.options || []) walkDescriptions(option, `${where} ${option.name}`);
+  };
+  for (const key of ['randomCharacterCommand', 'updateCommand', 'channelCommand', 'statusCommand', 'notifyCommand']) walkDescriptions(allCommands[key], `/${allCommands[key].name}`);
   const { notifyCommand, notifyCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(notifyCommand.name === notifyCommandName && notifyCommand.default_member_permissions, 'notify command must exist and require server management permission');
   assert(JSON.stringify(notifyCommand.options.map((option) => option.name)) === JSON.stringify(['켜기', '끄기', '상태']) && notifyCommand.options.every((option) => option.type === 1), 'notify command must have on, off and status subcommands');
