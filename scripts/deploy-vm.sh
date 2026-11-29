@@ -63,7 +63,7 @@ case "$ACTION" in
   dry-run)
     echo "VM 사전 점검"
     echo "node: $(node --version)  디스크 여유: $(df -h / | awk 'NR==2 {print $4}')  봇: $(systemctl is-active "$SERVICE")"
-    echo "백업 보관 위치: $BACKUP_DIR (현재 $(sudo ls "$BACKUP_DIR" | wc -l)개)"
+    echo "백업 보관 위치: $BACKUP_DIR (아카이브 백업 $(sudo sh -c "ls -1 '$BACKUP_DIR'/*.tar.gz 2>/dev/null | wc -l")개, 최근 5개 유지)"
     ;;
   rollback)
     LATEST="$(sudo ls -1t "$BACKUP_DIR"/*.tar.gz 2>/dev/null | head -1 || true)"

@@ -20,6 +20,7 @@
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사
 - `Dockerfile` 및 `render.yaml`: Render 상시 실행 Background Worker 배포 설정
 - `deploy/oracle/`: Oracle Cloud Linux VM용 systemd 서비스(봇, 번역 점검 타이머) 및 설치/업데이트 스크립트
+- `scripts/deploy-vm.sh`: 테스트·백업·교체·재시작 확인·자동 복구를 하는 VM 배포 스크립트(접속 정보는 Git 제외 `.deploy.env`)
 - `.github/workflows/ci.yml`: push/PR 시 Node 22·24에서 CI harness 실행
 - `scripts/translation-scan.cjs` 및 `data/post-archive.jsonl`: 공식 일본어·영어·엠마 소식 게시글의 번역 누락을 찾아 `translation-gap` 이슈로 올리고 읽은 게시글을 누적하는 점검 스크립트와 그 누적 파일(X가 GitHub Actions IP를 막으므로 Oracle VM의 systemd 타이머나 로컬에서 실행)
 - `.env.example`: 필요한 환경변수 이름의 템플릿

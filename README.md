@@ -189,7 +189,19 @@ sudo git clone https://github.com/julie9578/identity-v-random-bot.git /opt/ident
 
 저장소가 private이므로 clone 시 GitHub 인증이 필요합니다. HTTPS 비밀번호 대신 적절히 보호된 읽기 전용 배포 인증을 사용하고 토큰을 명령줄이나 Git URL에 넣지 마세요. 현재 VM은 PC에서 소스 아카이브를 전송하는 방식으로 배포했으므로 `git pull` 또는 `update.sh`가 자동으로 작동한다고 가정하지 마세요. GitHub에 푸시해도 VM은 자동으로 업데이트되지 않습니다.
 
-#### 로컬 PC에서 새 버전 전송하기
+#### 배포 스크립트(권장)
+
+`scripts/deploy-vm.sh`가 아래 수동 절차를 한 번에 실행합니다: 테스트 → `git archive HEAD` → 전송 → VM에 백업(`/var/backups/identity-v-random-bot/*.tar.gz`, 최근 5개 유지) → 봇 중지·교체·`npm ci` → 재시작 → 로그에 "봇이 준비되었습니다."가 나오는지 확인합니다. **새 버전이 정상 시작되지 않으면 방금 만든 백업으로 자동 복구**하고 실패로 끝납니다. 접속 정보는 Git에서 제외되는 `.deploy.env`(`DEPLOY_HOST=ubuntu@<VM_PUBLIC_IP>`, `DEPLOY_KEY=<SSH 개인키 경로>`)나 환경변수로 줍니다.
+
+```bash
+bash scripts/deploy-vm.sh --dry-run    # 아무것도 바꾸지 않고 사전 점검(테스트·아카이브·SSH·VM 상태)
+bash scripts/deploy-vm.sh              # 배포(커밋·푸시가 끝나 HEAD가 origin/main과 같아야 함)
+bash scripts/deploy-vm.sh --rollback   # VM의 가장 최근 백업으로 되돌리기
+```
+
+배포하면 VM의 `/opt/identity-v-random-bot/VERSION`에 배포한 커밋과 시각, Node 버전이 기록됩니다. Windows에서는 Git Bash에서 실행하세요.
+
+#### 로컬 PC에서 새 버전 전송하기(수동)
 
 Windows PowerShell에서 Git에 추적되는 현재 `HEAD`만 임시 아카이브로 만듭니다. 변경 사항은 먼저 검사·커밋하고 필요한 경우 GitHub에 푸시하세요. `.env`, SSH 키와 `node_modules`는 아카이브에 포함하지 않습니다.
 
