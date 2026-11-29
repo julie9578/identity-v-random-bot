@@ -298,7 +298,7 @@ check('update parsing', () => {
   assert(formatNotice('Cryptic Notes furniture and Emote are in the Little Nightmares collab', 'en').summary === '수기 가구 and 감정 표현 are in the 리틀 나이트메어 컬래버레이션', 'English game terms with Korean names must be translated');
   // 이슈 #21, #22: 나무위키에서 확인한 한국어 표기와 한국어 표기가 없는 이름(영어 공식 표기 유지)
   assert(formatNotice('キーガンさん、ウェンディさん、キーガン・ニコラス・キーオ', 'jp').summary === '코건 씨, 웬디 씨, 코건 니콜라스 키오', 'Clerk Keegan(코건) and Meteorologist Wendy(웬디) must use the Korean names');
-  assert(formatNotice('機械技師＆「心の獣」のSSR衣装、ロイ・カフィさん', 'jp').summary.includes('Herztier') && formatNotice('出版編集者ロイ・カフィさん', 'jp').summary.includes('Roy Kafe'), 'names without Korean spelling must keep the official English spelling');
+  assert(formatNotice('機械技師＆「心の獣」のSSR衣装、ロイ・カフィさん', 'jp').summary.includes('마음의 짐승') && formatNotice('出版編集者ロイ・カフィさん', 'jp').summary.includes('Roy Kafe'), '心の獣 must use the Korean hunter name 마음의 짐승 and names without Korean spelling keep the official English spelling');
   assert(formatNotice("Wendy's A Costume and Wendy's First Kitchen", 'en').summary.startsWith('웬디의 A 스킨'), 'Wendy possessive before a costume is the character, not the restaurant');
   // 이슈 #26: 스토리 PV 공지 형식(S45・정수 2의, 満たす, ドラマティックに, 望むがままに, 含む)
   assert(formatNotice('S45・真髄2のストーリーPVを公開！\n\n人間の欲望を満たすこの容器は\nどんな物語もドラマティックに演出する。', 'jp').summary === 'S45·정수 2의 스토리 PV를 공개!\n인간의 욕망을 채우는 이 그릇은 어떤 이야기도 드라마틱하게 연출합니다.', 'Japanese story PV notice must translate dots, particles after digits and common verbs');
@@ -325,6 +325,23 @@ check('update parsing', () => {
   assert(formatNotice('ランク秘宝と質問、危険な秘密', 'jp').summary.startsWith('랭크 보물과 질문, 위험'), 'general vocabulary from the first coverage round must be translated');
   // 이슈 #34, #35: 장난감 상인 생일 게시글(2026-11-29 일일 점검)
   assert(formatNotice('11月29日は玩具職人\nアニー・レスターの誕生日\n\n子どもの頃に誰もが夢見る\nかわいいお洋服のお人形\n\n次は彼女が子どもたちに\n夢を与える番だ。', 'jp').summary === '11월 29일은 장난감 상인 앤 레스터의 생일\n어릴 적에 누구나 꿈꾸는 귀여운 옷의 인형\n다음은 그녀가 아이들에게 꿈을 주는 차례야.', 'Japanese birthday post must translate the Korean name 앤 레스터, たちに and common words');
+  // 캐릭터 이름 일관성: 번역 규칙의 한국어 캐릭터 이름은 characters.json의 이름이어야 합니다(아래는 확인된 예외).
+  const translationNames = require(path.join(root, 'src', 'translations.js'));
+  const knownNames = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root, 'characters.json'), 'utf8'))).flat().map((entry) => entry.name));
+  // 편집자는 2026-12-10 출시 예정이라 characters.json에 아직 없고, 나머지는 캐릭터 이름이 아니라 본명(이름)·컬래버 표기입니다.
+  const allowedExtras = new Set(['편집자', '조제프', '트레이시', '에밀', '노튼', '눈 아이']);
+  const unknownNames = [...new Set([...Object.values(translationNames.ENGLISH_CHARACTERS), ...Object.values(translationNames.JAPANESE_CHARACTERS)])].filter((name) => !knownNames.has(name) && !allowedExtras.has(name));
+  assert(unknownNames.length === 0, `translation character names missing from characters.json: ${unknownNames.join(', ')}`);
+  assert(formatNotice('Costumes for Mechanic and "Herztier", and the Dentist', 'en').summary === '스킨 for 기계공 and "마음의 짐승", and the 치과의사', 'English Herztier and Dentist must use the Korean hunter names');
+  // 새 생존자·감시자 출시 감지: characters.json에 없는 캐릭터만 이슈 대상입니다.
+  const { findNewCharacter } = require(path.join(root, 'scripts', 'translation-scan.cjs'));
+  const knownForNew = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root, 'characters.json'), 'utf8'))).flat().map((entry) => entry.name));
+  const newJp = findNewCharacter('新サバイバー 出版編集者\nロイ・カフィさんが\n12月10日に荘園にやってくるの！', 'jp', knownForNew);
+  assert(newJp && newJp.kind === '생존자' && newJp.hint.includes('편집자'), 'a new survivor announcement missing from characters.json must be detected');
+  const newEn = findNewCharacter("Let's welcome our new Survivor Roy Kafe, Chief Editor to the Manor!", 'en', knownForNew);
+  assert(newEn && newEn.kind === '생존자', 'English new survivor announcements must be detected');
+  assert(findNewCharacter('新サバイバー「神童」が ついに明日実装されるの', 'jp', knownForNew) === null, 'characters already in characters.json must not be reported');
+  assert(findNewCharacter('S45・真髄2のストーリーPVを公開！ 新サバイバー出版編集者の限定UR衣装を含む新真髄は12月10日に登場！', 'jp', knownForNew) === null, 'costume announcements that only mention a new survivor are not release announcements');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
@@ -359,7 +376,7 @@ check('local secrets are not tracked', () => {
 
 check('deployment configuration', () => {
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  assert(dockerfile.includes('FROM node:20-alpine'), 'Docker image should use Node 20');
+  assert(dockerfile.includes('FROM node:22-alpine'), 'Docker image should use Node 22');
   assert(dockerfile.includes('npm ci --omit=dev'), 'Docker build should install production dependencies reproducibly');
   assert(dockerfile.includes('CMD ["node", "src/index.js"]'), 'Docker image should run the bot process');
   assert(dockerfile.includes('COPY assets ./assets'), 'Docker image should include persona images');
@@ -373,7 +390,7 @@ check('deployment configuration', () => {
   assert(!/DISCORD_TOKEN\s*:\s*[^\s{]/.test(render), 'Render config must not contain a literal Discord token');
 
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
-  assert(workflow.includes('node-version: 20'), 'CI should use Node 20');
+  assert(workflow.includes('node-version: 22'), 'CI should use Node 22');
   assert(workflow.includes('npm ci'), 'CI should use the lockfile');
   assert(workflow.includes('npm test'), 'CI should run the project harness');
 

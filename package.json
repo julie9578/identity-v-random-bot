@@ -13,7 +13,7 @@
     "check": "node scripts/harness.cjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "discord.js": "^14.25.1",

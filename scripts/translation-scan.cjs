@@ -17,6 +17,8 @@ const { X_PROFILES, cleanPostText, parseXProfileHtml, profileTranslation, transl
 const ACCOUNTS = ['jp', 'en', 'emma'];
 const POSTS_PER_ACCOUNT = 10;
 const ISSUE_LABEL = 'translation-gap';
+const NEW_CHARACTER_LABEL = 'new-character';
+const characters = require('../characters.json');
 // 문장 첫머리에 오는 흔한 영어 단어는 용어가 아니므로 제외합니다.
 const ENGLISH_COMMON = new Set(['The', 'This', 'That', 'These', 'Those', 'Here', 'There', 'Have', 'Has', 'Her', 'His', 'Our', 'Your', 'Their', 'And', 'But', 'With', 'For', 'From', 'Race', 'Think', 'Capture', 'May', 'Team', 'Dear', 'Visitors', 'Shall', 'Don', 'Heaven', 'Will', 'Can', 'Let', 'Join', 'Get', 'Identity', 'ONCE', 'PerVade', 'Speed', 'Memories', 'Herztier', 'Ordinary Day', 'Team REV', 'IDOL', 'IVTSEA', 'YouTube', 'TikTok', 'English', 'Identity V', 'After', 'Round', 'Draw', 'Winter', 'Season', 'Signature', 'EVERYTHING', 'Shanghai Film Infinity', 'Shanghai Animation Film Studio', 'Undead', 'RICHARD', 'Richard', 'SRE', 'DAY1', 'DAY2', 'Don’t', 'Step', 'Queen', 'Classics', 'Roy', 'Kafe', 'Roy Kafe']);
 
@@ -106,10 +108,10 @@ async function github(method, route, body, { allow = [] } = {}) {
 }
 
 // 이미 이슈가 있는(열림·닫힘 모두) 게시글 ID 집합입니다.
-async function existingPostIds() {
+async function existingPostIds(label = ISSUE_LABEL) {
   const ids = new Set();
   for (let page = 1; page <= 10; page += 1) {
-    const issues = await github('GET', `/issues?labels=${ISSUE_LABEL}&state=all&per_page=100&page=${page}`);
+    const issues = await github('GET', `/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`);
     for (const issue of issues || []) {
       const id = issue.title?.match(/\[post:(\d+)\]/)?.[1];
       if (id && !issue.pull_request) ids.add(id);
@@ -119,9 +121,57 @@ async function existingPostIds() {
   return ids;
 }
 
-async function ensureLabel() {
+async function ensureLabel(name = ISSUE_LABEL, color = 'fbca04', description = '번역 규칙이 놓친 표현') {
   // 이미 있으면 422이므로 무시합니다.
-  await github('POST', '/labels', { name: ISSUE_LABEL, color: 'fbca04', description: '번역 규칙이 놓친 표현' }, { allow: [422] });
+  await github('POST', '/labels', { name, color, description }, { allow: [422] });
+}
+
+// 새 생존자·감시자 출시를 알리는 게시글인지 찾습니다. 이미 characters.json에 있는 캐릭터는 제외합니다.
+// 새 캐릭터는 characters.json에 손으로 추가해야 /랜덤 캐릭터에 나오므로, 놓치지 않게 이슈로 알립니다.
+function findNewCharacter(text, language, knownNames) {
+  const flat = cleanPostText(text).replace(/\s+/g, ' ');
+  let kind;
+  let fragment;
+  if (language === 'jp') {
+    const match = flat.match(/新(サバイバー|ハンター)[\s　]*([^。！]{0,40}?(?:やってくる|登場|実装|参戦|追加))/);
+    if (!match) return null;
+    kind = match[1] === 'サバイバー' ? '생존자' : '감시자';
+    fragment = match[2];
+  } else {
+    const match = flat.match(/\b(?:welcome|introducing|meet|joins?|arrives?)\b[^.!?]{0,40}\bnew (Survivor|Hunter)\b[,:\s]*([^.!?]{1,60})/i)
+      || flat.match(/\bnew (Survivor|Hunter)\b[,:\s]*([^.!?]{1,60}?)\s*(?:is |will |arrives?|joins?|has )/i);
+    if (!match) return null;
+    kind = match[1].toLowerCase() === 'survivor' ? '생존자' : '감시자';
+    fragment = match[2];
+  }
+  // 의상·진수·시리즈 소개 글은 출시 알림이 아니므로 제외합니다.
+  if (/衣装|真髄|シリーズ|costume|essence|series/i.test(fragment)) return null;
+  const hint = translateNotice(fragment, language).text.trim();
+  if ([...knownNames].some((name) => hint.includes(name))) return null;
+  return { kind, hint };
+}
+
+async function createNewCharacterIssue(code, post, found) {
+  const profile = X_PROFILES[code];
+  const title = `새 ${found.kind} 출시 확인: ${found.hint.slice(0, 30)} [post:${post.id}]`;
+  const body = [
+    `**계정:** ${profile.label} (@${profile.handle}) · **게시글:** ${post.source}`,
+    '',
+    `새 ${found.kind} 출시를 알리는 게시글로 보입니다(번역된 단서: \`${found.hint}\`). \`characters.json\`에 이 캐릭터가 없습니다.`,
+    '',
+    '### 처리 방법',
+    '1. 한국 서버 표기를 나무위키(`제5인격/생존자`·`제5인격/감시자`)에서 확인합니다. 한국어 이름이 없으면 임의로 정하지 말고 이슈에 `needs-info`로 남깁니다.',
+    '2. **출시일 이후에** `characters.json`의 알맞은 진영 배열에 `{ "name": "...", "image": "" }`를 추가합니다(출시 전에 넣으면 `/랜덤 캐릭터`에 미출시 캐릭터가 나옵니다).',
+    '3. 인격 조합·이모지(`characterEmojis`)·번역 규칙(`src/translations.js`)에도 필요한 항목이 있는지 확인하고 테스트를 통과시킵니다.',
+    '',
+    '출시일이 아직 지나지 않았다면 이슈를 닫지 말고 출시일을 코멘트로 남겨 둡니다.',
+    '',
+    '```text',
+    cleanPostText(post.text).replace(/```/g, "'''"),
+    '```',
+  ].join('\n');
+  const issue = await github('POST', '/issues', { title, body, labels: [NEW_CHARACTER_LABEL] });
+  return issue.html_url;
 }
 
 async function createIssue(code, post, gaps) {
@@ -212,6 +262,21 @@ async function main(argv = process.argv.slice(2)) {
     console.log(`이슈 생성: ${url}`);
   }
   console.log(`새 이슈 ${created}개`);
+
+  // 새 생존자·감시자 출시 확인
+  const knownNames = new Set(Object.values(characters).flat().map((entry) => entry.name));
+  await ensureLabel(NEW_CHARACTER_LABEL, '1d76db', 'characters.json에 추가해야 하는 새 캐릭터');
+  const knownCharacterPosts = await existingPostIds(NEW_CHARACTER_LABEL);
+  let newCharacterIssues = 0;
+  for (const item of report) {
+    if (knownCharacterPosts.has(item.id)) continue;
+    const found = findNewCharacter(item.text, profileTranslation(item.account), knownNames);
+    if (!found) continue;
+    const url = await createNewCharacterIssue(item.account, { id: item.id, source: item.source, text: item.text }, found);
+    newCharacterIssues += 1;
+    console.log(`새 캐릭터 이슈 생성: ${url}`);
+  }
+  console.log(`새 캐릭터 이슈 ${newCharacterIssues}개`);
   return 0;
 }
 
@@ -246,4 +311,4 @@ function coverageSummary(records) {
   }).join(', ');
 }
 
-module.exports = { appendArchive, coverage, coverageSummary, findGaps, issueBody, readArchive };
+module.exports = { appendArchive, coverage, coverageSummary, findGaps, findNewCharacter, issueBody, readArchive };

@@ -67,7 +67,7 @@ npm.cmd run cache-character-images
 
 ## 준비물
 
-- Node.js 20 이상
+- Node.js 22 이상
 - Discord 개발자 포털에서 만든 봇 애플리케이션과 봇 토큰
 - 봇을 초대할 테스트 서버의 ID
 
@@ -179,7 +179,7 @@ Windows PowerShell에서 SSH 공개키의 사용자명과 VM 공인 IP를 사용
 ssh -i "$HOME\.ssh\oracle_identity_bot" ubuntu@<VM_PUBLIC_IP>
 ```
 
-VM에 접속한 다음 Node.js 20+, Git, `systemd`를 설치합니다. Oracle Linux나 Ubuntu에 맞는 설치 절차를 사용하세요. `node --version`이 v20 이상인지 확인합니다. 아래 명령은 **private 저장소 읽기 인증이 이미 준비된 경우에만** 실행합니다.
+VM에 접속한 다음 Node.js 22+, Git, `systemd`를 설치합니다. Oracle Linux나 Ubuntu에 맞는 설치 절차를 사용하세요. `node --version`이 v22 이상인지 확인합니다. 아래 명령은 **private 저장소 읽기 인증이 이미 준비된 경우에만** 실행합니다.
 
 ```bash
 sudo apt-get update
