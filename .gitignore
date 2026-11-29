@@ -4,3 +4,5 @@ npm-debug.log*
 bot.log
 bot-error.log
 .deploy.env
+
+.state/

@@ -1,0 +1,148 @@
+// 새 공식 게시글 자동 알림(src/interactions.js의 announceNewPosts)과 상태 저장소(src/announce-state.js)를
+// Discord나 X 접속 없이 확인합니다.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
+const { createInteractionHandler } = require('../src/interactions');
+const { createAnnounceState } = require('../src/announce-state');
+
+const groups = { survivor: [{ name: '의사', image: '' }], hunter: [{ name: '리퍼', image: '' }] };
+
+const post = (id, text = '새 소식') => ({ id: String(id), date: '2026년 11월 29일', text, summary: text, media: [], source: `https://x.com/test/status/${id}` });
+
+function memoryState(initial = {}) {
+  const data = { ...initial };
+  return { data, get: (id) => data[id], set(id, value) { data[id] = value; return true; } };
+}
+
+function boardMessage(selected) {
+  return {
+    id: 'board', author: { id: 'bot' }, pinned: true, edits: [],
+    components: [{ components: ['kr', 'jp', 'en', 'emma'].map((code) => ({ customId: `news:${code}`, disabled: code === selected })) }],
+    async edit(payload) { this.edits.push(payload); return this; },
+  };
+}
+
+function channel({ selected = 'kr', withBoard = true, embeds = true, failSend = false } = {}) {
+  const sent = [];
+  const board = boardMessage(selected);
+  const result = {
+    id: 'channel-1', type: 0, name: '제5인격-봇', client: { user: { id: 'bot' } }, sent,
+    permissionsFor: () => new PermissionsBitField(embeds ? [PermissionFlagsBits.EmbedLinks] : []),
+    messages: {
+      fetchPins: async () => ({ items: withBoard ? [{ message: board }] : [] }),
+      fetch: async () => new Map(),
+    },
+    async send(payload) {
+      if (failSend) throw new Error('missing permissions');
+      sent.push(payload);
+      return { id: `m${sent.length}`, async pin() {} };
+    },
+  };
+  return result;
+}
+
+function handlerWith(posts, state, extra = {}) {
+  const fetches = [];
+  const errors = [];
+  const handler = createInteractionHandler(groups, {
+    announceState: state,
+    logError: (message) => errors.push(message),
+    fetchUpdate: async (_fetch, _now, language) => { fetches.push(language); return typeof posts === 'function' ? posts(language) : posts; },
+    ...extra,
+  });
+  return { handler, fetches, errors };
+}
+
+(async () => {
+  // 1) 처음 보는 채널은 현재 최신 글을 기준으로만 저장하고 아무것도 올리지 않습니다.
+  let state = memoryState();
+  let { handler } = handlerWith([post(300), post(200), post(100)], state);
+  let target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'the first run must not announce old posts');
+  assert.deepEqual(state.data['channel-1'], { kr: '300' }, 'the newest post id must be remembered');
+
+  // 2) 새 글이 생기면 오래된 것부터 올리고, 기준을 가장 새 글로 옮깁니다.
+  ({ handler } = handlerWith([post(500, '새 업데이트'), post(400), post(300), post(200)], state));
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 2, 'only posts newer than the remembered id are announced');
+  assert.match(target.sent[0].embeds[0].data.title, /🆕 새 소식 · 한국어 🇰🇷/, 'announcement title must name the account and its emoji');
+  assert.ok(target.sent[0].embeds[0].data.description.includes('/status/400'), 'older new posts are announced first');
+  assert.ok(target.sent[1].embeds[0].data.description.includes('/status/500'));
+  assert.deepEqual(state.data['channel-1'], { kr: '500' });
+
+  // 3) 새 글이 없으면 다시 올리지 않습니다(중복 방지).
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'the same posts must not be announced twice');
+
+  // 4) 새 글이 많아도 한 번에 최대 3개까지만 올립니다.
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  ({ handler } = handlerWith([post(600), post(500), post(400), post(300), post(200)], state));
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 3, 'at most three posts are announced at once');
+  assert.deepEqual(state.data['channel-1'], { kr: '600' });
+
+  // 5) 소식판에 선택된 언어의 계정 글을 알리고, 번역 글은 규칙 기반 번역을 거칩니다.
+  state = memoryState({ 'channel-1': { jp: '100' } });
+  const jpRun = handlerWith((language) => [post(200, language === 'jp' ? 'ログインしよう！' : 'other')], state);
+  target = channel({ selected: 'jp' });
+  await jpRun.handler.refreshNewsBoards([target]);
+  assert.deepEqual(jpRun.fetches.filter((language) => language !== 'jp'), [], 'only the board language is fetched');
+  assert.equal(target.sent.length, 1);
+  assert.match(target.sent[0].embeds[0].data.description, /로그인하자/, 'Japanese posts must be partially translated');
+  assert.match(target.sent[0].embeds[0].data.title, /일본어 🇯🇵/);
+
+  // 6) 언어를 바꾸면 그 언어는 조용히 기준만 저장합니다(지난 글이 쏟아지지 않음).
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  ({ handler } = handlerWith([post(900), post(800)], state));
+  target = channel({ selected: 'en' });
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0);
+  assert.deepEqual(state.data['channel-1'], { kr: '100', en: '900' });
+
+  // 7) 소식판이 없는 채널에는 알리지 않고, 저장소가 없으면(기능 꺼짐) 아무것도 올리지 않습니다.
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  ({ handler } = handlerWith([post(500)], state));
+  target = channel({ withBoard: false });
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'channels without a news board are skipped');
+  ({ handler } = handlerWith([post(500)], null));
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'announcements are off without a state store');
+
+  // 8) 임베드를 못 쓰면 텍스트로 올립니다. 올리기에 실패하면 기준을 옮기지 않아 다음에 다시 시도합니다.
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  ({ handler } = handlerWith([post(200)], state));
+  target = channel({ embeds: false });
+  await handler.refreshNewsBoards([target]);
+  assert.match(target.sent[0].content, /🆕 새 소식 · 한국어 🇰🇷/);
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  const failing = handlerWith([post(200)], state);
+  target = channel({ failSend: true });
+  await failing.handler.refreshNewsBoards([target]);
+  assert.deepEqual(state.data['channel-1'], { kr: '100' }, 'a failed announcement must not advance the remembered id');
+  assert.equal(failing.errors.length, 1);
+
+  // 9) 상태 저장소는 파일에 저장하고 다시 읽으며, 깨진 파일은 빈 상태로 시작합니다.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'announce-state-'));
+  const file = path.join(dir, 'nested', 'announced.json');
+  const store = createAnnounceState(file);
+  assert.equal(store.get('c'), undefined);
+  assert.equal(store.set('c', { kr: '1' }), true);
+  assert.deepEqual(createAnnounceState(file).get('c'), { kr: '1' }, 'saved ids must survive a restart');
+  fs.writeFileSync(file, '{깨진 json');
+  assert.equal(createAnnounceState(file).get('c'), undefined, 'a corrupted file must start empty');
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  console.log('PASS announcement tests');
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

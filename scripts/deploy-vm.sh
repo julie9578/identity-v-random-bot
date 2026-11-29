@@ -84,6 +84,12 @@ case "$ACTION" in
     sudo chown -R identitybot:identitybot "$APP_DIR"
     echo "$COMMIT $(date -u +%Y-%m-%dT%H:%M:%SZ) node $(node --version)" | sudo tee "$APP_DIR/VERSION" >/dev/null
     sudo chown identitybot:identitybot "$APP_DIR/VERSION"
+    # 봇 서비스 유닛이 바뀌었으면(예: StateDirectory 추가) 교체하고 다시 읽습니다.
+    if ! sudo cmp -s "$APP_DIR/deploy/oracle/identity-v-random-bot.service" /etc/systemd/system/identity-v-random-bot.service; then
+      echo "봇 서비스 유닛이 바뀌어 다시 설치합니다."
+      sudo install -o root -g root -m 644 "$APP_DIR/deploy/oracle/identity-v-random-bot.service" /etc/systemd/system/identity-v-random-bot.service
+      sudo systemctl daemon-reload
+    fi
     sudo systemctl start "$SERVICE"
     if ! ready; then
       echo "새 버전이 정상 시작되지 않아 이전 백업으로 되돌립니다." >&2

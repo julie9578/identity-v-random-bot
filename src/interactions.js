@@ -40,6 +40,8 @@ function createInteractionHandler(characterGroups, options = {}) {
   const fetchUpdate = createCachedXPostsFetcher(options.fetchUpdate || fetchLatestXPosts);
   const channelName = CHANNEL_NAME;
   const pendingChannelCreates = new Set();
+  // 선택 사항: 새 공식 게시글을 전용 채널에 자동으로 올립니다. 마지막으로 알린 게시글 ID를 저장하는 저장소(get/set)가 있을 때만 켜집니다.
+  const announceState = options.announceState || null;
 
   const buttons = (selected) => [new ActionRowBuilder().addComponents(
     ...Object.entries(X_PROFILES).map(([code, profile]) => new ButtonBuilder()
@@ -72,6 +74,48 @@ function createInteractionHandler(characterGroups, options = {}) {
     return { payload: { content: heading, embeds, components, allowedMentions: { parse: [] } }, plain };
   }
 
+  // 새 게시글 알림 한 건의 메시지(임베드 + 임베드를 못 쓸 때의 텍스트)를 만듭니다.
+  function announcementPayload(language, update, useEmbeds) {
+    const profile = X_PROFILES[language];
+    const translation = profileTranslation(language);
+    const excerpt = (translation === 'kr' ? update.summary : formatNotice(update.text || update.summary, translation).summary).slice(0, 430);
+    const heading = `🆕 새 소식 · ${profile.label}${profile.emoji ? ` ${profile.emoji}` : ''}`;
+    const plain = { content: `${heading}\n${update.date}\n${excerpt}\n${update.source}`, embeds: [], allowedMentions: { parse: [] } };
+    if (!useEmbeds) return { payload: plain, plain };
+    const embed = new EmbedBuilder()
+      .setColor(0x57f287)
+      .setTitle(`${heading} · ${update.date}`)
+      .setDescription(`${excerpt}${update.video ? '\n\n🎬 동영상은 원본 게시글에서 확인해 주세요.' : ''}\n\n[원본 게시글 보기](${update.source})`)
+      .setURL(update.source);
+    if (update.media?.[0]) embed.setThumbnail(update.media[0]);
+    return { payload: { content: '', embeds: [embed], allowedMentions: { parse: [] } }, plain };
+  }
+
+  // 소식판에 선택된 언어의 계정에서 마지막으로 알린 이후의 새 게시글을 채널에 올립니다(한 번에 최대 3개).
+  // 처음 보는 채널·언어는 현재 최신 게시글을 기준으로 조용히 저장만 해서, 켜자마자 지난 글이 쏟아지지 않게 합니다.
+  async function announceNewPosts(channel, language) {
+    if (!announceState || !channel?.id) return 0;
+    const updates = (await fetchUpdate(language)).filter((update) => /^\d+$/.test(String(update.id)));
+    if (!updates.length) return 0;
+    const newest = updates.reduce((best, update) => (BigInt(update.id) > BigInt(best) ? update.id : best), updates[0].id);
+    const saved = announceState.get(channel.id) || {};
+    const last = saved[language];
+    const remember = () => announceState.set(channel.id, { ...saved, [language]: newest });
+    if (!last || !/^\d+$/.test(String(last))) {
+      remember();
+      return 0;
+    }
+    const fresh = updates.filter((update) => BigInt(update.id) > BigInt(last)).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).slice(-3);
+    if (!fresh.length) return 0;
+    const permissions = typeof channel.permissionsFor === 'function' ? channel.permissionsFor(channel.client?.user) : null;
+    const useEmbeds = !permissions || permissions.has(PermissionFlagsBits.EmbedLinks);
+    for (const update of fresh) {
+      await sendWithFallback((payload) => channel.send(payload), announcementPayload(language, update, useEmbeds));
+    }
+    remember();
+    return fresh.length;
+  }
+
   // 임베드 전송이 실패하면 텍스트로 한 번 더 시도합니다.
   async function sendWithFallback(send, { payload, plain }) {
     if (payload === plain) return send(plain);
@@ -98,7 +142,7 @@ function createInteractionHandler(characterGroups, options = {}) {
     const news = await newsPayload(selected, !permissions || permissions.has(PermissionFlagsBits.EmbedLinks));
     if (board) {
       await sendWithFallback((payload) => board.edit(payload), news);
-      return { message: board, created: false, pinned: Boolean(board.pinned) };
+      return { message: board, created: false, pinned: Boolean(board.pinned), language: selected };
     }
     const message = await sendWithFallback((payload) => channel.send(payload), news);
     let pinned = false;
@@ -108,7 +152,7 @@ function createInteractionHandler(characterGroups, options = {}) {
     } catch {
       logError('소식판을 고정하지 못했습니다. 봇의 메시지 고정 권한을 확인해 주세요.');
     }
-    return { message, created: true, pinned };
+    return { message, created: true, pinned, language: selected };
   }
 
   // 전용 채널 관리에 필요한 봇 권한 중 빠진 것을 안내 문구로 돌려줍니다.
@@ -139,9 +183,11 @@ function createInteractionHandler(characterGroups, options = {}) {
     for (const channel of channels) {
       if (!isDedicatedChannel(channel)) continue;
       try {
-        await refreshNewsBoard(channel, { create: false });
+        const refreshed = await refreshNewsBoard(channel, { create: false });
+        // 소식판이 있는 채널에서만, 소식판에 선택된 언어의 새 게시글을 알립니다.
+        if (refreshed && announceState) await announceNewPosts(channel, refreshed.language);
       } catch {
-        logError('전용 채널 소식판을 갱신하지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
+        logError('전용 채널 소식판을 갱신하거나 새 소식을 알리지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
       }
     }
   }

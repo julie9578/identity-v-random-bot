@@ -6,6 +6,7 @@ const { Client, Events, GatewayIntentBits } = require('discord.js');
 const { createInteractionHandler, validateCharacterGroups } = require('./interactions');
 const { createChannelCleanup, isDedicatedChannel } = require('./channel-cleanup');
 const { createHeartbeat } = require('./heartbeat');
+const { createAnnounceState } = require('./announce-state');
 
 const NEWS_BOARD_REFRESH_MS = 60 * 60 * 1000;
 
@@ -22,7 +23,12 @@ try {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
 const cleanup = createChannelCleanup();
-const handleInteraction = createInteractionHandler(characterGroups);
+// 선택 사항: ANNOUNCE_NEW_POSTS=1이면 전용 채널에 새 공식 게시글을 자동으로 올립니다(기본은 꺼짐).
+// 마지막으로 알린 글 ID는 systemd의 STATE_DIRECTORY(없으면 프로젝트의 .state)에 저장합니다.
+const announceState = process.env.ANNOUNCE_NEW_POSTS === '1'
+  ? createAnnounceState(path.join(process.env.STATE_DIRECTORY || path.join(__dirname, '..', '.state'), 'announced.json'))
+  : null;
+const handleInteraction = createInteractionHandler(characterGroups, { announceState });
 
 // 전용 채널 상단 소식판을 X 소식 캐시 주기(1시간)에 맞춰 갱신합니다.
 const refreshBoards = () => handleInteraction.refreshNewsBoards(client.channels.cache.filter(isDedicatedChannel).values())

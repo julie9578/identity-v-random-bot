@@ -10,6 +10,7 @@ Group=identitybot
 WorkingDirectory=/opt/identity-v-random-bot
 Environment=NODE_ENV=production
 EnvironmentFile=/etc/identity-v-random-bot.env
+StateDirectory=identity-v-random-bot
 ExecStart=/usr/bin/node /opt/identity-v-random-bot/src/index.js
 Restart=always
 RestartSec=10
