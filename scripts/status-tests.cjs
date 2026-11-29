@@ -15,6 +15,7 @@ function statusInteraction({ admin = true, inGuild = true } = {}) {
   return {
     replies,
     commandName: statusCommandName,
+    guildId: 'g1',
     isChatInputCommand: () => true,
     isButton: () => false,
     inGuild: () => inGuild,
@@ -35,7 +36,8 @@ function statusInteraction({ admin = true, inGuild = true } = {}) {
   const handler = createInteractionHandler(groups, {
     versionText: 'abc1234 (배포 테스트)',
     uptimeSeconds: () => 93784,
-    statusFlags: () => ({ announce: true, heartbeat: false }),
+    announceState: { get: (key) => (key === 'settings:g1' ? { enabled: true } : undefined), set: () => true },
+    statusFlags: () => ({ heartbeat: false }),
     logError: () => {},
     fetchUpdate: async (_fetch, _now, language) => {
       calls += 1;

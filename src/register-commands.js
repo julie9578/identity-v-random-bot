@@ -1,5 +1,5 @@
 const { REST, Routes } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, statusCommand } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, statusCommand, notifyCommand } = require('./commands');
 
 function registrationConfig(args, env) {
   if (args.length > 1 || (args.length === 1 && !['--global', '--guild'].includes(args[0]))) {
@@ -23,6 +23,7 @@ async function registerCommands(config, rest) {
   await rest.post(config.route, { body: updateCommand });
   await rest.post(config.route, { body: channelCommand });
   await rest.post(config.route, { body: statusCommand });
+  await rest.post(config.route, { body: notifyCommand });
 }
 
 if (require.main === module) {
@@ -31,7 +32,7 @@ if (require.main === module) {
     const config = registrationConfig(process.argv.slice(2), process.env);
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
     registerCommands(config, rest)
-      .then(() => console.log(`${config.global ? '전역' : '테스트 서버'}에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName}, /${randomCharacterCommand.name} ${randomPersonaSubcommandName}, /${updateCommandName}, /${channelCommand.name}, /${statusCommand.name} 명령어를 등록했습니다.`))
+      .then(() => console.log(`${config.global ? '전역' : '테스트 서버'}에 /${randomCharacterCommand.name} ${randomCharacterSubcommandName}, /${randomCharacterCommand.name} ${randomPersonaSubcommandName}, /${updateCommandName}, /${channelCommand.name}, /${statusCommand.name}, /${notifyCommand.name} 명령어를 등록했습니다.`))
       .catch((error) => {
         console.error('명령어 등록에 실패했습니다:', error.message);
         process.exitCode = 1;

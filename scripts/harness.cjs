@@ -80,6 +80,10 @@ check('Discord slash command definition', () => {
   assert(channelCommand.name === channelCommandName, 'channel creation command missing');
   const { statusCommand, statusCommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(statusCommand.name === statusCommandName && statusCommand.default_member_permissions, 'status command must exist and require server management permission');
+  const { notifyCommand, notifyCommandName } = require(path.join(root, 'src', 'commands.js'));
+  assert(notifyCommand.name === notifyCommandName && notifyCommand.default_member_permissions, 'notify command must exist and require server management permission');
+  assert(JSON.stringify(notifyCommand.options.map((option) => option.name)) === JSON.stringify(['켜기', '끄기', '상태']) && notifyCommand.options.every((option) => option.type === 1), 'notify command must have on, off and status subcommands');
+  assert(JSON.stringify(notifyCommand.contexts) === JSON.stringify([0]), 'notify command must be guild-only');
 });
 
 check('persona data and random combinations', () => {

@@ -17,7 +17,7 @@
 - `src/heartbeat.js`: 선택 사항인 외부 상태 확인 신호(HEALTHCHECK_URL)
 - `src/maps.js`: `/랜덤 맵`이 쓰는 한국어 맵 이름과 모드별 목록(나무위키 기준)
 - `src/status.js`: `/상태` 명령(서버 관리자용)의 버전·가동 시간·소식 조회 상태 문구
-- `src/announce-state.js`: 선택 사항인 새 공식 게시글 자동 알림(ANNOUNCE_NEW_POSTS=1)이 마지막으로 알린 게시글 ID를 저장하는 파일 저장소
+- `src/announce-state.js`: 새 공식 게시글 자동 알림의 서버별 켜짐 설정(`/알림`)과 마지막으로 알린 게시글 ID를 저장하는 파일 저장소
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록
 - `characters.json`: 생존자·감시자 이름과 선택적 이미지 URL 데이터
 - `scripts/harness.cjs`: 오프라인 데이터·명령 구조·구문·비밀 제외·배포 설정 검사

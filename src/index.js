@@ -23,15 +23,13 @@ try {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
 const cleanup = createChannelCleanup();
-// 선택 사항: ANNOUNCE_NEW_POSTS=1이면 전용 채널에 새 공식 게시글을 자동으로 올립니다(기본은 꺼짐).
-// 마지막으로 알린 글 ID는 systemd의 STATE_DIRECTORY(없으면 프로젝트의 .state)에 저장합니다.
-const announceState = process.env.ANNOUNCE_NEW_POSTS === '1'
-  ? createAnnounceState(path.join(process.env.STATE_DIRECTORY || path.join(__dirname, '..', '.state'), 'announced.json'))
-  : null;
+// 새 공식 게시글 자동 알림의 서버별 설정(/알림 켜기·끄기)과 마지막으로 알린 글 ID를 systemd의 STATE_DIRECTORY
+// (없으면 프로젝트의 .state)에 저장합니다. 서버마다 기본은 꺼짐이며 서버 관리자가 /알림 켜기로 켭니다.
+const announceState = createAnnounceState(path.join(process.env.STATE_DIRECTORY || path.join(__dirname, '..', '.state'), 'announced.json'));
 const handleInteraction = createInteractionHandler(characterGroups, {
   announceState,
   // /상태 명령에 보여 줄 기능 켜짐 여부(heartbeat는 아래에서 만들어지므로 호출 시점에 읽습니다).
-  statusFlags: () => ({ announce: Boolean(announceState), heartbeat: heartbeat.enabled }),
+  statusFlags: () => ({ heartbeat: heartbeat.enabled }),
 });
 
 // 전용 채널 상단 소식판을 X 소식 캐시 주기(1시간)에 맞춰 갱신합니다.

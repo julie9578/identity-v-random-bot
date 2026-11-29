@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
+const { Collection, MessageFlags, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { createInteractionHandler } = require('../src/interactions');
 const { createAnnounceState } = require('../src/announce-state');
 
@@ -13,7 +13,8 @@ const groups = { survivor: [{ name: '의사', image: '' }], hunter: [{ name: '�
 const post = (id, text = '새 소식') => ({ id: String(id), date: '2026년 11월 29일', text, summary: text, media: [], source: `https://x.com/test/status/${id}` });
 
 function memoryState(initial = {}) {
-  const data = { ...initial };
+  // 기본은 서버 g1이 알림을 켠 상태입니다(꺼진 경우는 따로 시험합니다).
+  const data = { 'settings:g1': { enabled: true }, ...initial };
   return { data, get: (id) => data[id], set(id, value) { data[id] = value; return true; } };
 }
 
@@ -29,7 +30,7 @@ function channel({ selected = 'kr', withBoard = true, embeds = true, failSend = 
   const sent = [];
   const board = boardMessage(selected);
   const result = {
-    id: 'channel-1', type: 0, name: '제5인격-봇', client: { user: { id: 'bot' } }, sent,
+    id: 'channel-1', guildId: 'g1', type: 0, name: '제5인격-봇', client: { user: { id: 'bot' } }, sent,
     permissionsFor: () => new PermissionsBitField(embeds ? [PermissionFlagsBits.EmbedLinks] : []),
     messages: {
       fetchPins: async () => ({ items: withBoard ? [{ message: board }] : [] }),
@@ -140,6 +141,111 @@ function handlerWith(posts, state, extra = {}) {
   fs.writeFileSync(file, '{깨진 json');
   assert.equal(createAnnounceState(file).get('c'), undefined, 'a corrupted file must start empty');
   fs.rmSync(dir, { recursive: true, force: true });
+
+  // 10) 서버가 알림을 꺼 두었으면(기본) 새 글이 있어도 올리지 않고 기준도 건드리지 않습니다.
+  state = memoryState({ 'settings:g1': { enabled: false }, 'channel-1': { kr: '100' } });
+  ({ handler } = handlerWith([post(500)], state));
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'a server with announcements off must get nothing');
+  assert.deepEqual(state.data['channel-1'], { kr: '100' });
+  state = memoryState({ 'channel-1': { kr: '100' } });
+  delete state.data['settings:g1'];
+  ({ handler } = handlerWith([post(500)], state));
+  target = channel();
+  await handler.refreshNewsBoards([target]);
+  assert.equal(target.sent.length, 0, 'announcements are off by default');
+
+  // 11) /알림 명령: 서버 관리 권한이 있는 사람만 설정하고 응답은 본인에게만 보입니다.
+  function notifyInteraction(subcommand, { admin = true, inGuild = true, channels = [] } = {}) {
+    const replies = [];
+    return {
+      replies,
+      commandName: '알림',
+      guildId: 'g1',
+      deferred: false,
+      replied: false,
+      isChatInputCommand: () => true,
+      isButton: () => false,
+      inGuild: () => inGuild,
+      memberPermissions: new PermissionsBitField(admin ? [PermissionFlagsBits.ManageGuild] : []),
+      guild: { id: 'g1', channels: { fetch: async () => new Collection(channels.map((entry) => [entry.id, entry])) } },
+      options: { getSubcommand: () => subcommand },
+      async reply(payload) { replies.push(['reply', payload]); this.replied = true; },
+      async deferReply(payload) { replies.push(['defer', payload]); this.deferred = true; },
+      async editReply(payload) { replies.push(['edit', payload]); },
+    };
+  }
+  const lastText = (interaction) => interaction.replies.at(-1)[1].content;
+  const startsOff = () => memoryState({ 'settings:g1': { enabled: false } });
+
+  // 관리 권한이 없거나 서버 밖이면 거절
+  state = startsOff();
+  ({ handler } = handlerWith([post(300)], state));
+  for (const options of [{ admin: false }, { inGuild: false }]) {
+    const denied = notifyInteraction('켜기', options);
+    await handler(denied);
+    assert.match(lastText(denied), /서버 관리 권한이 있는 사람만/);
+    assert.equal(denied.replies.at(-1)[1].flags, MessageFlags.Ephemeral);
+    assert.deepEqual(state.data['settings:g1'], { enabled: false }, 'a denied user must not change the setting');
+  }
+
+  // 상태 확인(꺼짐)
+  const statusOff = notifyInteraction('상태', { channels: [channel()] });
+  await handler(statusOff);
+  assert.match(lastText(statusOff), /꺼져 있어요/);
+
+  // 전용 채널이 없으면 켜지 않고 /채널생성을 안내
+  const noChannel = notifyInteraction('켜기');
+  await handler(noChannel);
+  assert.match(lastText(noChannel), /\/채널생성/);
+  assert.deepEqual(state.data['settings:g1'], { enabled: false });
+
+  // 켜기: 설정 저장, 현재 최신 글을 기준으로 저장(지난 글은 올리지 않음), 사용자에게는 본인만 보이는 안내
+  const dedicated = channel();
+  const turnOn = notifyInteraction('켜기', { channels: [dedicated] });
+  ({ handler } = handlerWith([post(300), post(200)], state));
+  await handler(turnOn);
+  assert.deepEqual(state.data['settings:g1'], { enabled: true });
+  assert.deepEqual(state.data['channel-1'], { kr: '300' }, 'turning on must record the current newest post as the baseline');
+  assert.equal(dedicated.sent.length, 0, 'turning on must not post old posts');
+  assert.equal(turnOn.replies[0][1].flags, MessageFlags.Ephemeral);
+  assert.match(lastText(turnOn), /새 소식 자동 알림을 켰어요/);
+  assert.match(lastText(turnOn), /한국어/);
+
+  // 켠 뒤 새 글이 생기면 올라오고, 끄면 올라오지 않음
+  ({ handler } = handlerWith([post(400), post(300)], state));
+  await handler.refreshNewsBoards([dedicated]);
+  assert.equal(dedicated.sent.length, 1, 'new posts after enabling must be announced');
+  const turnOff = notifyInteraction('끄기', { channels: [dedicated] });
+  await handler(turnOff);
+  assert.deepEqual(state.data['settings:g1'], { enabled: false });
+  assert.match(lastText(turnOff), /껐어요/);
+  ({ handler } = handlerWith([post(500), post(400)], state));
+  await handler.refreshNewsBoards([dedicated]);
+  assert.equal(dedicated.sent.length, 1, 'no announcements after turning off');
+
+  // 다시 켜면 꺼져 있던 동안의 글은 올리지 않고 현재 글을 기준으로 삼음
+  ({ handler } = handlerWith([post(600), post(500)], state));
+  await handler(notifyInteraction('켜기', { channels: [dedicated] }));
+  assert.deepEqual(state.data['channel-1'], { kr: '600' });
+  await handler.refreshNewsBoards([dedicated]);
+  assert.equal(dedicated.sent.length, 1, 'posts made while off must not be announced after turning back on');
+
+  // 소식판이 없으면 켜지만 경고, 저장 실패는 안내
+  state = startsOff();
+  ({ handler } = handlerWith([post(300)], state));
+  const noBoard = notifyInteraction('켜기', { channels: [channel({ withBoard: false })] });
+  await handler(noBoard);
+  assert.match(lastText(noBoard), /소식판이 없어서/);
+  const failingState = { ...startsOff(), set: () => false };
+  ({ handler } = handlerWith([post(300)], failingState));
+  const saveFails = notifyInteraction('켜기', { channels: [channel()] });
+  await handler(saveFails);
+  assert.match(lastText(saveFails), /저장하지 못했어요/);
+  const failingOff = notifyInteraction('끄기', { channels: [channel()] });
+  await handler(failingOff);
+  assert.match(lastText(failingOff), /저장하지 못했어요/);
 
   console.log('PASS announcement tests');
 })().catch((error) => {

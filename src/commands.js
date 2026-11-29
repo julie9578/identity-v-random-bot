@@ -7,6 +7,10 @@ const randomMapSubcommandName = '맵';
 const updateCommandName = '업데이트';
 const channelCommandName = '채널생성';
 const statusCommandName = '상태';
+const notifyCommandName = '알림';
+const notifyOnSubcommandName = '켜기';
+const notifyOffSubcommandName = '끄기';
+const notifyStatusSubcommandName = '상태';
 
 function addFactionOption(option, description) {
   return option
@@ -76,4 +80,15 @@ const statusCommand = new SlashCommandBuilder()
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
   .toJSON();
 
-module.exports = { statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };
+const notifyCommand = new SlashCommandBuilder()
+  .setName(notifyCommandName)
+  .setDescription('전용 채널에 새 공식 소식을 자동으로 올릴지 설정합니다(서버 관리자용)')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .setContexts(InteractionContextType.Guild)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
+  .addSubcommand((subcommand) => subcommand.setName(notifyOnSubcommandName).setDescription('새 공식 게시글을 전용 채널에 자동으로 올립니다'))
+  .addSubcommand((subcommand) => subcommand.setName(notifyOffSubcommandName).setDescription('새 소식 자동 알림을 끕니다'))
+  .addSubcommand((subcommand) => subcommand.setName(notifyStatusSubcommandName).setDescription('새 소식 자동 알림이 켜져 있는지 확인합니다'))
+  .toJSON();
+
+module.exports = { notifyCommand, notifyCommandName, notifyOnSubcommandName, notifyOffSubcommandName, notifyStatusSubcommandName, statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };

@@ -1,5 +1,5 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommandName, channelCommandName, statusCommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, notifyCommandName, notifyOnSubcommandName, notifyOffSubcommandName, notifyStatusSubcommandName, updateCommandName, channelCommandName, statusCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
@@ -44,6 +44,9 @@ function createInteractionHandler(characterGroups, options = {}) {
   const pendingChannelCreates = new Set();
   // 선택 사항: 새 공식 게시글을 전용 채널에 자동으로 올립니다. 마지막으로 알린 게시글 ID를 저장하는 저장소(get/set)가 있을 때만 켜집니다.
   const announceState = options.announceState || null;
+  // 서버마다 자동 알림을 켜고 끄는 설정(기본은 꺼짐)을 같은 저장소에 `settings:<서버 ID>`로 둡니다.
+  const settingsKey = (guildId) => `settings:${guildId}`;
+  const announcementsEnabled = (guildId) => Boolean(guildId && announceState?.get(settingsKey(guildId))?.enabled);
 
   const buttons = (selected) => [new ActionRowBuilder().addComponents(
     ...Object.entries(X_PROFILES).map(([code, profile]) => new ButtonBuilder()
@@ -157,15 +160,17 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   // 소식판에 선택된 언어의 계정에서 마지막으로 알린 이후의 새 게시글을 채널에 올립니다(한 번에 최대 3개).
   // 처음 보는 채널·언어는 현재 최신 게시글을 기준으로 조용히 저장만 해서, 켜자마자 지난 글이 쏟아지지 않게 합니다.
-  async function announceNewPosts(channel, language) {
+  async function announceNewPosts(channel, language, { baselineOnly = false } = {}) {
     if (!announceState || !channel?.id) return 0;
+    // 서버 관리자가 켜 둔 서버에서만 알립니다. 켜는 순간(baselineOnly)에는 설정과 무관하게 기준만 저장합니다.
+    if (!baselineOnly && !announcementsEnabled(channel.guildId)) return 0;
     const updates = (await fetchUpdate(language)).filter((update) => /^\d+$/.test(String(update.id)));
     if (!updates.length) return 0;
     const newest = updates.reduce((best, update) => (BigInt(update.id) > BigInt(best) ? update.id : best), updates[0].id);
     const saved = announceState.get(channel.id) || {};
     const last = saved[language];
     const remember = () => announceState.set(channel.id, { ...saved, [language]: newest });
-    if (!last || !/^\d+$/.test(String(last))) {
+    if (baselineOnly || !last || !/^\d+$/.test(String(last))) {
       remember();
       return 0;
     }
@@ -249,7 +254,7 @@ function createInteractionHandler(characterGroups, options = {}) {
       try {
         const refreshed = await refreshNewsBoard(channel, { create: false });
         // 소식판이 있는 채널에서만, 소식판에 선택된 언어의 새 게시글을 알립니다.
-        if (refreshed && announceState) await announceNewPosts(channel, refreshed.language);
+        if (refreshed && announceState && announcementsEnabled(channel.guildId)) await announceNewPosts(channel, refreshed.language);
       } catch {
         logError('전용 채널 소식판을 갱신하거나 새 소식을 알리지 못했습니다. 권한과 연결 상태를 확인해 주세요.');
       }
@@ -280,12 +285,68 @@ function createInteractionHandler(characterGroups, options = {}) {
 
   const handleInteraction = async function handleInteraction(interaction) {
     const isNewsButton = interaction.isButton?.() && interaction.customId?.startsWith('news:') && Object.hasOwn(X_PROFILES, interaction.customId.slice(5));
-    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName, statusCommandName].includes(interaction.commandName))) return;
+    if (!isNewsButton && (!interaction.isChatInputCommand?.() || ![randomCharacterCommand.name, updateCommandName, channelCommandName, statusCommandName, notifyCommandName].includes(interaction.commandName))) return;
 
     try {
       if (isNewsButton) {
         await interaction.deferUpdate();
         await showNews(interaction, interaction.customId.slice(5));
+        return;
+      }
+      if (interaction.commandName === notifyCommandName) {
+        // 서버 관리 권한이 있는 사람(서버장 포함)만 설정할 수 있고, 응답은 본인에게만 보입니다.
+        const ephemeral = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
+        if (!interaction.inGuild?.() || !interaction.guild || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+          await interaction.reply({ content: '이 명령어는 서버 관리 권한이 있는 사람만 사용할 수 있어요.', ...ephemeral });
+          return;
+        }
+        if (!announceState) {
+          await interaction.reply({ content: '이 봇에서는 새 소식 자동 알림을 쓸 수 없어요(설정을 저장할 곳이 없어요).', ...ephemeral });
+          return;
+        }
+        const action = interaction.options.getSubcommand(false);
+        const guildId = interaction.guildId || interaction.guild.id;
+        const enabled = announcementsEnabled(guildId);
+        const channels = await interaction.guild.channels.fetch();
+        const dedicated = channels.find((channel) => channel && isDedicatedChannel(channel));
+        const where = dedicated ? `<#${dedicated.id}>` : `#${channelName}`;
+        if (action === notifyStatusSubcommandName) {
+          await interaction.reply({ content: `새 소식 자동 알림은 이 서버에서 **${enabled ? '켜져' : '꺼져'} 있어요.** ${enabled ? `새 공식 게시글이 ${where}에 올라와요.` : '`/알림 켜기`로 켤 수 있어요.'}`, ...ephemeral });
+          return;
+        }
+        if (action === notifyOffSubcommandName) {
+          const saved = announceState.set(settingsKey(guildId), { enabled: false });
+          await interaction.reply({ content: saved === false ? '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' : '새 소식 자동 알림을 껐어요.', ...ephemeral });
+          return;
+        }
+        if (action !== notifyOnSubcommandName) {
+          await interaction.reply({ content: '켜기, 끄기, 상태 중에서 선택해 주세요.', ...ephemeral });
+          return;
+        }
+        if (!dedicated) {
+          await interaction.reply({ content: `알림을 올릴 전용 채널(#${channelName})이 없어요. 먼저 \`/채널생성\`으로 만들어 주세요.`, ...ephemeral });
+          return;
+        }
+        await interaction.deferReply(ephemeral);
+        // 켜는 순간의 최신 게시글을 기준으로 삼아, 지난 글이 한꺼번에 올라오지 않게 합니다.
+        const board = await refreshNewsBoard(dedicated, { create: false }).catch(() => null);
+        const language = board?.language || 'kr';
+        await announceNewPosts(dedicated, language, { baselineOnly: true }).catch(() => logError('새 소식 알림의 기준 게시글을 저장하지 못했습니다.'));
+        const saved = announceState.set(settingsKey(guildId), { enabled: true });
+        if (saved === false) {
+          await interaction.editReply({ content: '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+          return;
+        }
+        const permissions = typeof dedicated.permissionsFor === 'function' ? dedicated.permissionsFor(dedicated.client?.user) : null;
+        const cannotSend = permissions && !permissions.has(PermissionFlagsBits.SendMessages);
+        await interaction.editReply({
+          content: [
+            `새 소식 자동 알림을 켰어요. 이제부터 ${where}에 소식판에 선택된 언어(**${X_PROFILES[language].label}**)의 새 공식 게시글이 올라와요.`,
+            board ? '' : '⚠️ 채널 상단 소식판이 없어서 알림이 올라오지 않아요. 채널에서 `/업데이트`를 실행해 소식판을 만들어 주세요.',
+            cannotSend ? '⚠️ 봇에 이 채널의 메시지 보내기 권한이 없어요. 권한을 확인해 주세요.' : '',
+            '알림은 새 게시글이 올라온 뒤 최대 1~2시간 안에 도착해요. 언어는 소식판의 언어 버튼으로 바꿀 수 있어요.',
+          ].filter(Boolean).join('\n'),
+        });
         return;
       }
       if (interaction.commandName === statusCommandName) {
@@ -301,7 +362,7 @@ function createInteractionHandler(characterGroups, options = {}) {
             ping: interaction.client?.ws?.ping,
             guilds: interaction.client?.guilds?.cache?.size,
             stats: fetchUpdate.stats(),
-            flags: options.statusFlags ? options.statusFlags() : { announce: Boolean(announceState) },
+            flags: { ...(options.statusFlags ? options.statusFlags() : {}), announce: announcementsEnabled(interaction.guildId) },
           }),
           flags: MessageFlags.Ephemeral,
           allowedMentions: { parse: [] },
