@@ -2,7 +2,7 @@
 
 ## 프로젝트 개요
 
-- 한국어 Discord 봇으로 `/랜덤 캐릭터`는 진영별 캐릭터 하나를, `/랜덤 인격`은 진영별 인격 두 개 조합을 무작위 추천합니다. `랜덤`은 상위 명령이며 `캐릭터`와 `인격`은 하위 명령입니다.
+- 한국어 Discord 봇으로 `/랜덤 캐릭터`는 진영별 캐릭터 하나를, `/랜덤 인격`은 진영별 인격 두 개 조합을 무작위 추천합니다. `랜덤`은 상위 명령이며 `캐릭터`와 `인격`은 하위 명령입니다. `/랜덤 팀`은 생존자 4명과 감시자 1명을, `/랜덤 맵`은 맵 하나(모드: 랭킹전·모든 맵·연합 사냥)를 뽑습니다.
 - 실행 환경: Node.js 22 이상(운영은 24 LTS, Node 20은 2026년 4월 지원 종료), CommonJS, `discord.js` v14, `dotenv`.
 - 저장소: `julie9578/identity-v-random-bot` (private, 기본 브랜치 `main`).
 
@@ -15,6 +15,7 @@
 - `src/updates.js` 및 `src/translations.js`: `/업데이트`용 공식 X 게시글 파싱·발췌와 일본어·영어 규칙 기반 부분 번역
 - `src/news-board.js` 및 `src/channel-cleanup.js`: 전용 채널 상단 `/업데이트` 소식판 찾기와 전용 채널 메시지 정리
 - `src/heartbeat.js`: 선택 사항인 외부 상태 확인 신호(HEALTHCHECK_URL)
+- `src/maps.js`: `/랜덤 맵`이 쓰는 한국어 맵 이름과 모드별 목록(나무위키 기준)
 - `src/status.js`: `/상태` 명령(서버 관리자용)의 버전·가동 시간·소식 조회 상태 문구
 - `src/announce-state.js`: 선택 사항인 새 공식 게시글 자동 알림(ANNOUNCE_NEW_POSTS=1)이 마지막으로 알린 게시글 ID를 저장하는 파일 저장소
 - `src/register-commands.js`: 테스트 서버 슬래시 명령 등록

@@ -64,7 +64,7 @@ check('cached character image files', () => {
 check('Discord slash command definition', () => {
   const { randomCharacterCommand: command, randomCharacterSubcommandName, randomPersonaSubcommandName } = require(path.join(root, 'src', 'commands.js'));
   assert(command.name === '랜덤', 'unexpected top-level slash command name');
-  assert(command.options?.length === 2, 'expected character and persona subcommands');
+  assert(command.options?.length === 4, 'expected character, persona, team and map subcommands');
   assert(randomCharacterSubcommandName === '캐릭터', 'character handler name mismatch');
   assert(randomPersonaSubcommandName === '인격', 'persona handler name mismatch');
   for (const name of [randomCharacterSubcommandName, randomPersonaSubcommandName]) {
@@ -177,7 +177,7 @@ check('persona icon rendering and fallback', () => {
 });
 
 check('JavaScript syntax', () => {
-  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'src/status.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs', 'scripts/status-tests.cjs']) {
+  for (const file of ['src/index.js', 'src/interactions.js', 'src/channel-cleanup.js', 'src/news-board.js', 'src/updates.js', 'src/translations.js', 'src/character-images.js', 'src/register-commands.js', 'src/invite.js', 'src/commands.js', 'src/personas.js', 'src/persona-images.js', 'src/heartbeat.js', 'src/announce-state.js', 'src/status.js', 'src/maps.js', 'scripts/translation-scan.cjs', 'scripts/heartbeat-tests.cjs', 'scripts/announce-tests.cjs', 'scripts/status-tests.cjs', 'scripts/random-extra-tests.cjs']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
     assert(result.status === 0, `${file}: ${result.stderr || result.stdout}`);
   }
@@ -191,6 +191,11 @@ check('interaction handling and error recovery', () => {
 check('dedicated channel cleanup', () => {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'channel-cleanup-tests.cjs')], { encoding: 'utf8' });
   assert(result.status === 0, result.stderr || result.stdout || 'channel cleanup tests failed');
+});
+
+check('random team and map', () => {
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'random-extra-tests.cjs')], { encoding: 'utf8' });
+  assert(result.status === 0, result.stderr || result.stdout || 'random team and map tests failed');
 });
 
 check('status command', () => {

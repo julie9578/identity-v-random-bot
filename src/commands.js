@@ -2,6 +2,8 @@ const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, Applic
 
 const randomCharacterSubcommandName = '캐릭터';
 const randomPersonaSubcommandName = '인격';
+const randomTeamSubcommandName = '팀';
+const randomMapSubcommandName = '맵';
 const updateCommandName = '업데이트';
 const channelCommandName = '채널생성';
 const statusCommandName = '상태';
@@ -32,6 +34,25 @@ const randomCharacterCommand = new SlashCommandBuilder()
       .setDescription('제5인격 인격 두 개를 진영별로 무작위 추천합니다')
       .addStringOption((option) => addFactionOption(option, '인격을 뽑을 진영을 선택하세요')),
   )
+  .addSubcommand((subcommand) =>
+    subcommand
+      .setName(randomTeamSubcommandName)
+      .setDescription('생존자 4명과 감시자 1명을 무작위로 추천합니다'),
+  )
+  .addSubcommand((subcommand) =>
+    subcommand
+      .setName(randomMapSubcommandName)
+      .setDescription('제5인격 맵 하나를 무작위로 추천합니다')
+      .addStringOption((option) => option
+        .setName('모드')
+        .setDescription('맵을 뽑을 모드(기본: 랭킹전)')
+        .setRequired(false)
+        .addChoices(
+          { name: '랭킹전', value: 'ranked' },
+          { name: '모든 맵', value: 'all' },
+          { name: '연합 사냥', value: 'coop' },
+        )),
+  )
   .toJSON();
 
 const updateCommand = new SlashCommandBuilder()
@@ -55,4 +76,4 @@ const statusCommand = new SlashCommandBuilder()
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
   .toJSON();
 
-module.exports = { statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };
+module.exports = { statusCommand, statusCommandName, randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommand, updateCommandName, channelCommand, channelCommandName };

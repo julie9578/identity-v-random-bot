@@ -1,5 +1,5 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, updateCommandName, channelCommandName, statusCommandName } = require('./commands');
+const { randomCharacterCommand, randomCharacterSubcommandName, randomPersonaSubcommandName, randomTeamSubcommandName, randomMapSubcommandName, updateCommandName, channelCommandName, statusCommandName } = require('./commands');
 const { pickPersonaPair } = require('./personas');
 const { personaImage } = require('./persona-images');
 const { characterImage, validImageUrl } = require('./character-images');
@@ -8,6 +8,7 @@ const { inviteUrl } = require('./invite');
 const { boardLanguage, findNewsBoard } = require('./news-board');
 const { CHANNEL_NAME, isDedicatedChannel } = require('./channel-cleanup');
 const { buildStatus, readVersion } = require('./status');
+const { pickMap } = require('./maps');
 
 const RANDOM_COMPACT_DELAY_MS = 90 * 1000;
 const UPDATE_NOTICE_DELETE_MS = 5 * 1000;
@@ -73,6 +74,68 @@ function createInteractionHandler(characterGroups, options = {}) {
       return embed;
     });
     return { payload: { content: heading, embeds, components, allowedMentions: { parse: [] } }, plain };
+  }
+
+  // 후보에서 중복 없이 count개를 같은 확률로 뽑습니다(앞에서부터 하나씩 골라 빼는 방식).
+  function sampleWithoutReplacement(list, count) {
+    const pool = [...list];
+    const picked = [];
+    for (let i = 0; i < count; i += 1) {
+      const index = Math.min(Math.floor(random() * pool.length), pool.length - 1);
+      picked.push(pool.splice(index, 1)[0]);
+    }
+    return picked;
+  }
+
+  const withEmoji = (name) => {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    return `${characterEmojis.get(clean) || '🎲'} ${clean}`;
+  };
+
+  // /랜덤 팀(생존자 4 + 감시자 1)과 /랜덤 맵. 일정 시간 뒤 한 줄 텍스트로 줄이는 방식은 다른 /랜덤 응답과 같습니다.
+  async function replyRandomExtra(interaction, subcommand) {
+    let title;
+    let description;
+    let compactText;
+    let footer;
+    if (subcommand === randomTeamSubcommandName) {
+      const { survivor, hunter } = characterGroups;
+      if (!Array.isArray(survivor) || survivor.length < 4 || !Array.isArray(hunter) || hunter.length === 0) throw new Error('팀을 뽑을 캐릭터가 부족합니다.');
+      const survivors = sampleWithoutReplacement(survivor, 4).map((character) => character.name);
+      const [hunterName] = sampleWithoutReplacement(hunter, 1).map((character) => character.name);
+      title = '🎲 팀 추천';
+      description = `**생존자**\n${survivors.map(withEmoji).join('\n')}\n\n**감시자**\n${withEmoji(hunterName)}`;
+      compactText = `🎲 팀: 생존자 ${survivors.map(withEmoji).join(' · ')} / 감시자 ${withEmoji(hunterName)}`;
+      footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomTeamSubcommandName} 명령어를 사용하세요.`;
+    } else {
+      const mode = interaction.options.getString('모드') || 'ranked';
+      const picked = pickMap(mode, random);
+      title = `🗺️ 맵 추천 (${picked.modeLabel})`;
+      description = `이번 맵은 **${picked.name}** 입니다!`;
+      compactText = `🗺️ 맵(${picked.modeLabel}): ${picked.name}`;
+      footer = `다시 뽑으려면 /${randomCharacterCommand.name} ${randomMapSubcommandName} 명령어를 사용하세요.`;
+    }
+    const compactLater = () => {
+      schedule(async () => {
+        try {
+          await interaction.editReply({ content: compactText, embeds: [], attachments: [], components: [], allowedMentions: { parse: [] } });
+        } catch {
+          logError('랜덤 결과를 간단히 표시하지 못했습니다. 기존 결과는 그대로 유지됩니다.');
+        }
+      }, RANDOM_COMPACT_DELAY_MS);
+    };
+    if (!canUse(interaction, PermissionFlagsBits.EmbedLinks)) {
+      await interaction.editReply({ content: `${title}\n${description}\n${footer}`, allowedMentions: { parse: [] } });
+      compactLater();
+      return;
+    }
+    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(title).setDescription(description).setFooter({ text: footer });
+    try {
+      await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
+    } catch {
+      await interaction.editReply({ content: `${title}\n${description}\n${footer}`, embeds: [], allowedMentions: { parse: [] } });
+    }
+    compactLater();
   }
 
   // 새 게시글 알림 한 건의 메시지(임베드 + 임베드를 못 쓸 때의 텍스트)를 만듭니다.
@@ -325,6 +388,11 @@ function createInteractionHandler(characterGroups, options = {}) {
         return;
       }
       const subcommand = interaction.options.getSubcommand(false);
+      if (subcommand === randomTeamSubcommandName || subcommand === randomMapSubcommandName) {
+        await interaction.deferReply();
+        await replyRandomExtra(interaction, subcommand);
+        return;
+      }
       const group = interaction.options.getString('진영', true);
       if (![randomCharacterSubcommandName, randomPersonaSubcommandName].includes(subcommand) || !['survivor', 'hunter'].includes(group)) {
         await interaction.reply({ content: '올바른 명령과 진영을 선택해 주세요.', flags: MessageFlags.Ephemeral });
