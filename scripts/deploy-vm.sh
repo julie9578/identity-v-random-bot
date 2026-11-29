@@ -59,6 +59,9 @@ restore() {
 
 sudo install -d -m 700 -o root -g root "$BACKUP_DIR"
 
+# 백업 파일을 새것부터 나열합니다(글롭을 root 셸 안에서 펼쳐야 root 전용 폴더에서도 동작합니다).
+backups() { sudo sh -c 'ls -1t "$0"/*.tar.gz 2>/dev/null' "$BACKUP_DIR"; }
+
 case "$ACTION" in
   dry-run)
     echo "VM 사전 점검"
@@ -66,7 +69,7 @@ case "$ACTION" in
     echo "백업 보관 위치: $BACKUP_DIR (아카이브 백업 $(sudo sh -c "ls -1 '$BACKUP_DIR'/*.tar.gz 2>/dev/null | wc -l")개, 최근 5개 유지)"
     ;;
   rollback)
-    LATEST="$(sudo ls -1t "$BACKUP_DIR"/*.tar.gz 2>/dev/null | head -1 || true)"
+    LATEST="$(backups | head -1 || true)"
     [[ -n "$LATEST" ]] || { echo "복구할 백업이 없습니다." >&2; exit 1; }
     restore "$LATEST"
     ;;
@@ -75,7 +78,7 @@ case "$ACTION" in
     echo "== 백업: $BACKUP"
     sudo tar -czf "$BACKUP" -C "$APP_DIR" --exclude=node_modules .
     # 백업은 최근 5개만 보관합니다.
-    sudo ls -1t "$BACKUP_DIR"/*.tar.gz | tail -n +6 | xargs -r sudo rm -f
+    backups | tail -n +6 | xargs -r sudo rm -f
     echo "== 교체"
     sudo systemctl stop "$SERVICE"
     sudo tar -xzf /tmp/identity-v-random-bot.tar.gz -C "$APP_DIR"
