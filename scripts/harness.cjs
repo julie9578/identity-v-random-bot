@@ -357,6 +357,20 @@ check('update parsing', () => {
     const actual = translateNotice(source, 'jp').text;
     assert(actual === expected, `Japanese rule regression for ${source}: ${actual}`);
   }
+  const remainingIssueCases = [
+    ['バリアフリーの道へ繋がりますように。', '배리어프리의 길로 이어지기를.'],
+    ['必ず主役になれる日だ。', '반드시 주인공이 될 수 있는 날이다.'],
+    ['出演者に聞きたいことや #第五人格 に関する質問を大募集！', '출연자에게 묻고 싶은 것이나 #第五人格 에 관한 질문을 크게 모집!'],
+    ['でも何かあったみたい...？', '하지만 무슨 일이 있었던 것 같아...？'],
+    ['でも、まだ時間があるよ！', '하지만 아직 시간이 있어!'],
+    ['でも、それもまた思い出の１つ！', '하지만 그것도 또한 추억의 1개!'],
+    ['試合も仕事も同じ…かな？', '경기도 일도 마찬가지…려나?'],
+    ['本日は…ベインさんの曲なの！', '오늘은… 베인 씨의 곡이야!'],
+  ];
+  for (const [source, expected] of remainingIssueCases) {
+    const actual = translateNotice(source, 'jp').text;
+    assert(actual === expected, `Japanese rule regression for ${source}: ${actual}`);
+  }
   const englishIssueCases = [
     ['November 26th Maintenance has been completed. Check details here:', '11월 26일 점검이 완료되었습니다. 상세 내용은 여기에서 확인하세요:'],
     ['Log in to claim 40% off Discount Card, alongside the return of the Thanksgiving Costumes!', '로그인해서 40% 할인 카드를 받으세요. 추수감사절 스킨도 돌아왔어요!'],
