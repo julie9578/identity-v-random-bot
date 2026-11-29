@@ -210,7 +210,7 @@ cd "C:\Users\user\Documents\제5인격-랜덤봇"
 npm.cmd test
 git status --short
 git archive --format=tar.gz -o "$env:TEMP\identity-v-random-bot.tar.gz" HEAD
-scp -i "$HOME\Downloads\ssh-key-2026-11-15.key" "$env:TEMP\identity-v-random-bot.tar.gz" ubuntu@<VM_PUBLIC_IP>:/tmp/identity-v-random-bot.tar.gz
+scp -i "$HOME\.ssh\idv-oracle-vm.key" "$env:TEMP\identity-v-random-bot.tar.gz" ubuntu@<VM_PUBLIC_IP>:/tmp/identity-v-random-bot.tar.gz
 ```
 
 IP와 키 경로는 실제 VM 설정에 맞게 지정합니다. VM의 `/opt/identity-v-random-bot`에 별도로 수정한 파일이 있다면 덮어쓰기 전 백업하거나 비교하세요. 이어서 VM에서 다음을 실행해 반영합니다. 이 방식은 기존 파일에 덮어쓰므로 Git에서 삭제된 파일은 자동으로 제거하지 않습니다. 배포 중 봇이 잠시 오프라인이 되며, 설치가 실패하면 원인을 확인하고 재시작해야 합니다.
