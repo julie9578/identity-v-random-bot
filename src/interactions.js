@@ -296,17 +296,22 @@ function createInteractionHandler(characterGroups, options = {}) {
         return;
       }
       if (interaction.commandName === notifyCommandName) {
-        // 서버 관리 권한이 있는 사람(서버장 포함)만 설정할 수 있고, 응답은 본인에게만 보입니다.
+        // 상태 확인은 서버의 누구나 할 수 있고, 켜기·끄기는 서버 관리 권한이 있는 사람(서버장 포함)만 할 수 있습니다.
+        // Discord는 하위 명령마다 기본 권한을 걸 수 없어서 여기서 확인합니다. 응답은 모두 본인에게만 보입니다.
         const ephemeral = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
-        if (!interaction.inGuild?.() || !interaction.guild || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-          await interaction.reply({ content: '이 명령어는 서버 관리 권한이 있는 사람만 사용할 수 있어요.', ...ephemeral });
+        if (!interaction.inGuild?.() || !interaction.guild) {
+          await interaction.reply({ content: '이 명령어는 서버에서만 사용할 수 있어요.', ...ephemeral });
+          return;
+        }
+        const action = interaction.options.getSubcommand(false);
+        if (action !== notifyStatusSubcommandName && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+          await interaction.reply({ content: '알림을 켜고 끄는 것은 서버 관리 권한이 있는 사람만 할 수 있어요. 서버 관리자에게 요청해 주세요. 켜져 있는지는 `/알림 상태`로 누구나 확인할 수 있어요.', ...ephemeral });
           return;
         }
         if (!announceState) {
           await interaction.reply({ content: '이 봇에서는 새 소식 자동 알림을 쓸 수 없어요(설정을 저장할 곳이 없어요).', ...ephemeral });
           return;
         }
-        const action = interaction.options.getSubcommand(false);
         const guildId = interaction.guildId || interaction.guild.id;
         const enabled = announcementsEnabled(guildId);
         const channels = await interaction.guild.channels.fetch();

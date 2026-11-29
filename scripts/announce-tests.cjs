@@ -182,13 +182,21 @@ function handlerWith(posts, state, extra = {}) {
   // 관리 권한이 없거나 서버 밖이면 거절
   state = startsOff();
   ({ handler } = handlerWith([post(300)], state));
-  for (const options of [{ admin: false }, { inGuild: false }]) {
-    const denied = notifyInteraction('켜기', options);
+  for (const subcommand of ['켜기', '끄기']) {
+    const denied = notifyInteraction(subcommand, { admin: false });
     await handler(denied);
-    assert.match(lastText(denied), /서버 관리 권한이 있는 사람만/);
+    assert.match(lastText(denied), /서버 관리 권한이 있는 사람만 할 수 있어요.*서버 관리자에게 요청/);
     assert.equal(denied.replies.at(-1)[1].flags, MessageFlags.Ephemeral);
-    assert.deepEqual(state.data['settings:g1'], { enabled: false }, 'a denied user must not change the setting');
+    assert.deepEqual(state.data['settings:g1'], { enabled: false }, 'a member without Manage Server must not change the setting');
   }
+  const outsideGuild = notifyInteraction('켜기', { inGuild: false });
+  await handler(outsideGuild);
+  assert.match(lastText(outsideGuild), /서버에서만/);
+  // 상태 확인은 관리 권한이 없는 멤버도 할 수 있습니다.
+  const memberStatus = notifyInteraction('상태', { admin: false, channels: [channel()] });
+  await handler(memberStatus);
+  assert.match(lastText(memberStatus), /꺼져 있어요/, 'any member can check whether announcements are on');
+  assert.equal(memberStatus.replies.at(-1)[1].flags, MessageFlags.Ephemeral);
 
   // 상태 확인(꺼짐)
   const statusOff = notifyInteraction('상태', { channels: [channel()] });

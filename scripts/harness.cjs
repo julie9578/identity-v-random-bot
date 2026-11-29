@@ -88,7 +88,7 @@ check('Discord slash command definition', () => {
   };
   for (const key of ['randomCharacterCommand', 'updateCommand', 'channelCommand', 'statusCommand', 'notifyCommand']) walkDescriptions(allCommands[key], `/${allCommands[key].name}`);
   const { notifyCommand, notifyCommandName } = require(path.join(root, 'src', 'commands.js'));
-  assert(notifyCommand.name === notifyCommandName && notifyCommand.default_member_permissions, 'notify command must exist and require server management permission');
+  assert(notifyCommand.name === notifyCommandName && !notifyCommand.default_member_permissions, 'notify command must exist and be usable by everyone (on/off permission is checked in code)');
   assert(JSON.stringify(notifyCommand.options.map((option) => option.name)) === JSON.stringify(['켜기', '끄기', '상태']) && notifyCommand.options.every((option) => option.type === 1), 'notify command must have on, off and status subcommands');
   assert(JSON.stringify(notifyCommand.contexts) === JSON.stringify([0]), 'notify command must be guild-only');
 });
