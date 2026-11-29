@@ -292,7 +292,7 @@ check('update parsing', () => {
   assert(formatNotice('Her outfit captures the spirit of autumn, a season for literature!', 'en').summary === 'Her outfit captures the spirit of autumn, a season for literature!', 'generic English words inside untranslated sentences must stay as written');
   assert(formatNotice('The Speed Championship starts Thursday at the Shop!', 'en').summary.includes('목요일') && formatNotice('Open the Shop!', 'en').summary.includes('상점'), 'English weekdays and Shop must be translated');
   // 번역 완료율 강화: 일반 어휘·문법 규칙(어느 글에나 나오는 표현)
-  assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마에 した예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
+  assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마에 した 예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
   assert(formatNotice('ストーリーPVを大公開！ゲームを遊んでダイスをためよう！', 'jp').summary.startsWith('스토리 PV를 대공개!') && formatNotice('ダイスをためよう', 'jp').summary.includes('주사위'), 'Japanese PV particles, 大公開 and ダイス(주사위) must be translated');
   assert(formatNotice('手記の加筆に新SSR衣装', 'jp').summary.startsWith('수기 작성에 신규 SSR 스킨'), 'Japanese 手記の加筆 and 新+Latin must be translated');
   assert(formatNotice('Cryptic Notes furniture and Emote are in the Little Nightmares collab', 'en').summary === '수기 가구 and 감정 표현 are in the 리틀 나이트메어 컬래버레이션', 'English game terms with Korean names must be translated');
@@ -323,6 +323,8 @@ check('update parsing', () => {
   assert(formatNotice('11/19に始まる。80/130回で、2つのSSR衣装', 'jp').summary === '11월 19일에 시작되는.\n80/130회로, 2개의 SSR 스킨', 'slash dates, counters 回 and つ must be translated');
   assert(formatNotice('「アンデッド」と気象学者のレディ・ファウロ', 'jp').summary === '「언데드」와 기상학자의 파로 부인', 'a particle と after a quote and レディ・ファウロ must be translated');
   assert(formatNotice('ランク秘宝と質問、危険な秘密', 'jp').summary.startsWith('랭크 보물과 질문, 위험'), 'general vocabulary from the first coverage round must be translated');
+  // 이슈 #34, #35: 장난감 상인 생일 게시글(2026-11-29 일일 점검)
+  assert(formatNotice('11月29日は玩具職人\nアニー・レスターの誕生日\n\n子どもの頃に誰もが夢見る\nかわいいお洋服のお人形\n\n次は彼女が子どもたちに\n夢を与える番だ。', 'jp').summary === '11월 29일은 장난감 상인 앤 레스터의 생일\n어릴 적에 누구나 꿈꾸는 귀여운 옷의 인형\n다음은 그녀가 아이들에게 꿈을 주는 차례야.', 'Japanese birthday post must translate the Korean name 앤 레스터, たちに and common words');
   assert(formatNotice('May your wishes come true!', 'en').summary === 'May your wishes come true!', 'English words that look like months must not be translated');
   assert(summarizePost('기념일 안내~\n두 번째 내용~\n세 번째 내용~\n네 번째 내용') === '기념일 안내~\n두 번째 내용~\n세 번째 내용~', 'other posts should have at most three lines');
   assert(summarizePost('방문객 여러분은 이벤트 임무를 완료하고\n컬래버 스킨을 무료로 획득할 수 있다네~') === '이벤트 임무를 완료하면 컬래버 스킨을 무료로 획득할 수 있습니다.', 'event reward should be rewritten without losing meaning');
