@@ -362,6 +362,8 @@ check('update parsing', () => {
     ['Log in to claim 40% off Discount Card, alongside the return of the Thanksgiving Costumes!', '로그인해서 40% 할인 카드를 받으세요. 추수감사절 스킨도 돌아왔어요!'],
     ['Identity V × Shanghai Animation Film Studio Snow Child crossover starts today!', 'Identity V × Shanghai Animation Film Studio 눈 아이 컬래버레이션이 오늘 시작!'],
     ['with their outstanding performance', '뛰어난 경기력으로'],
+    ['Congratulations to the winning teams! Check the standings tomorrow.', '축하합니다 to the 우승 팀! Check the 순위 내일.'],
+    ['Let’s welcome the new Survivor tonight. Take a look!', '환영해 주세요 the 신규 생존자 오늘 밤. 살펴보세요!'],
   ];
   for (const [source, expected] of englishIssueCases) {
     const actual = translateNotice(source, 'en').text;
