@@ -192,6 +192,14 @@ function vocabularyRules(vocabulary) {
 }
 
 const ENGLISH_RULES = [
+  // 게시글에서 자주 붙어 나오는 e스포츠·의상 공지 표현은 단어별 치환보다 구 단위로 먼저 번역한다.
+  [/\bMatador is here on horseback!/gi, '투우사가 말을 타고 등장했어요!'],
+  [/\bThis time, he becomes a hero, riding out to save everyone\./gi, '이번에는 영웅이 되어 모두를 구하러 나서요.'],
+  [/\bMatador's Deduction Series A Costume arrives in the Shop on December 3! Stay tuned!/gi, '투우사의 연역의 별 시리즈 A 스킨이 12월 3일 상점에 출시됩니다! 기대해 주세요!'],
+  [/\bLet’s take a look at the Top 5 standings and celebrate their achievements\b/gi, '상위 5개 팀 순위를 확인하고 이들의 성과를 축하해요'],
+  [/\bhow teams performed throughout the tournament\b/gi, '대회 내내 팀들이 어떤 경기를 펼쳤는지'],
+  [/\bCongratulations to the winning teams! Check the standings tomorrow\./gi, '우승 팀을 축하합니다! 내일 순위를 확인해 보세요.'],
+  [/\bLet’s welcome the new Survivor tonight\. Take a look!/gi, '오늘 밤 새 생존자를 환영해 주세요. 확인해 보세요!'],
   [/^\s*(?:Dear|Hello|Hi)\s+Visitors\s*[,!.]?\s*/i, ''],
   [MONTH_PATTERN, (_, month, day, year) => `${year ? `${year}년 ` : ''}${monthNumber(month)}월 ${Number(day)}일`],
   // 12시간제 시각: 3 PM → 오후 3시, 10:30 AM → 오전 10:30
@@ -265,6 +273,21 @@ const ENGLISH_RULES = [
 const VERB_RULES = verbRules((text) => `${WORD}${text}${WORD}`);
 
 const JAPANESE_RULES = [
+  // 실제 공식 게시글의 미번역 구를 문맥 단위로 처리해 조사·활용형이 남지 않게 한다.
+  [/馬に乗って/g, '말을 타고'],
+  [/彼は英雄になって皆を助けに行くの/g, '그는 영웅이 되어 모두를 구하러 가'],
+  [/炎を纏った衣装も/g, '불꽃을 두른 스킨도'],
+  [/冬の寒さを溶かすぐらい/g, '겨울 추위도 녹일 만큼'],
+  [/彼の理想に修訂/g, '그의 이상대로 수정'],
+  [/移動速度を低下させたり/g, '이동 속도를 낮추거나'],
+  [/ノックバックさせたり/g, '밀쳐내거나'],
+  [/マップの上は彼の原稿なの/g, '맵 위는 그의 원고야'],
+  [/新サバイバー出版編集者/g, '신규 생존자 편집자'],
+  [/荘園に来訪するの/g, '장원에 찾아와'],
+  [/最終的なスキル効果は/g, '최종 스킬 효과는'],
+  [/ゲーム内の実装効果に準じます/g, '게임 내 실제 효과를 따릅니다'],
+  [/ロイさんと一緒に/g, 'Roy Kafe 씨와 함께'],
+  [/荘園で原稿を修正しよう/g, '장원에서 원고를 수정하자'],
   [/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)],
   [/(\d{4})年(\d{1,2})月(\d{1,2})日/g, '$1년 $2월 $3일'], [/(\d{4})年(\d{1,2})月/g, '$1년 $2월'], [/(\d{4})年/g, '$1년 '],
   [/[（(]([月火水木金土日])(?:曜日)?[）)]/g, (_, day) => `(${WEEKDAYS[day]})`],

@@ -327,6 +327,18 @@ check('update parsing', () => {
   // 번역 완료율 강화: 일반 어휘·문법 규칙(어느 글에나 나오는 표현)
   assert(formatNotice('幻想的な夜のショーをテーマにしたご予約はこちら', 'jp').summary === '환상적인 夜の 쇼를 테마로 한 예약은 여기', 'Japanese 的な, loanwords and honorific prefix ご must be translated');
   // 번역 규칙 강화(이슈 #37–#63): 동사 활용·조사·관용 표현·이름 — 실제 공식 게시글 원문 기준
+  // 이슈 #64–#66: 신작 의상·생존자 소개와 e스포츠 요약 공지의 실제 게시글 전체를 회귀 점검
+  const translationNoticeCases = [
+    ['jp', 'エルナンドさんが馬に乗って登場！\n演繹の星シリーズでは\n彼は英雄になって皆を助けに行くの！\n\n炎を纏った衣装も\n冬の寒さを溶かすぐらい\nとってもかっこいいの…！\n\nエルナンドさんの新SSR衣装は\n12月3日に登場！\nショップへの実装をお楽しみに✨', '에르난도 씨가 말을 타고 등장!\n연역의 별 시리즈에서는\n그는 영웅이 되어 모두를 구하러 가!\n\n불꽃을 두른 스킨도\n겨울 추위도 녹일 만큼\n아주 멋있어…!\n\n에르난도 씨의 신규 SSR 스킨은\n12월 3일에 등장!\n상점으로의 추가를 기대해 주세요 ✨'],
+    ['jp', 'チェイスを彼の理想に修訂！？\n移動速度を低下させたり\nノックバックさせたり\nマップの上は彼の原稿なの！\n\n新サバイバー出版編集者は\n12月10日に荘園に来訪するの！\n\n※最終的なスキル効果は\nゲーム内の実装効果に準じます\n\nロイさんと一緒に\n荘園で原稿を修正しよう！', '추격을 그의 이상대로 수정!？\n이동 속도를 낮추거나\n밀쳐내거나\n맵 위는 그의 원고야!\n\n신규 생존자 편집자는\n12월 10일에 장원에 찾아와!\n\n※최종 스킬 효과는\n게임 내 실제 효과를 따릅니다\n\nRoy Kafe 씨와 함께\n장원에서 원고를 수정하자!'],
+    ['en', "Dear Visitors,\nMatador is here on horseback! This time, he becomes a hero, riding out to save everyone.\nMatador's Deduction Series A Costume arrives in the Shop on December 3! Stay tuned! ✨", '투우사가 말을 타고 등장했어요! 이번에는 영웅이 되어 모두를 구하러 나서요.\n투우사의 연역의 별 시리즈 A 스킨이 12월 3일 상점에 출시됩니다! 기대해 주세요! ✨'],
+  ];
+  for (const [language, source, expected] of translationNoticeCases) {
+    const actual = translateNotice(source, language).text;
+    assert(actual === expected, `Official notice translation regression (${language}): ${actual}`);
+  }
+  assert(formatNotice('Let’s take a look at the Top 5 standings and celebrate their achievements!', 'en').summary.includes('상위 5개 팀 순위를 확인하고 이들의 성과를 축하해요'), 'English esports standings phrase must translate as a unit');
+  assert(formatNotice('how teams performed throughout the tournament', 'en').summary.includes('대회 내내 팀들이 어떤 경기를 펼쳤는지'), 'English tournament recap phrase must translate as a unit');
   const issueCases = [
     ['皆もエマのことを知って', '모두도 엠마 에 대해 알고'],
     ['もっと好きになってほしいの！', '더 좋아해 줬으면 해!'],
@@ -376,8 +388,8 @@ check('update parsing', () => {
     ['Log in to claim 40% off Discount Card, alongside the return of the Thanksgiving Costumes!', '로그인해서 40% 할인 카드를 받으세요. 추수감사절 스킨도 돌아왔어요!'],
     ['Identity V × Shanghai Animation Film Studio Snow Child crossover starts today!', 'Identity V × Shanghai Animation Film Studio 눈 아이 컬래버레이션이 오늘 시작!'],
     ['with their outstanding performance', '뛰어난 경기력으로'],
-    ['Congratulations to the winning teams! Check the standings tomorrow.', '축하합니다 to the 우승 팀! Check the 순위 내일.'],
-    ['Let’s welcome the new Survivor tonight. Take a look!', '환영해 주세요 the 신규 생존자 오늘 밤. 살펴보세요!'],
+    ['Congratulations to the winning teams! Check the standings tomorrow.', '우승 팀을 축하합니다! 내일 순위를 확인해 보세요.'],
+    ['Let’s welcome the new Survivor tonight. Take a look!', '오늘 밤 새 생존자를 환영해 주세요. 확인해 보세요!'],
   ];
   for (const [source, expected] of englishIssueCases) {
     const actual = translateNotice(source, 'en').text;
