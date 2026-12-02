@@ -383,6 +383,24 @@ check('update parsing', () => {
     const actual = translateNotice(source, 'jp').text;
     assert(actual === expected, `Japanese rule regression for ${source}: ${actual}`);
   }
+  // 이슈 #53, #68–#77: 새 게시글과 제목 사례는 전체 문맥을 기준으로 회귀 점검한다.
+  const recentTranslationCases = [
+    ['jp', '①「感謝祭・私の思い出」\n②「最速選手権」\n「平凡な1日」に参加すると\n「ベインの巡回郷」', '①「감사제·나의 추억」\n②「최속 선수권」\n「평범한 하루」에 참가하면\n「ベインの巡回郷」'],
+    ['jp', '第2話「テスト中はお静かに」\n\n学園ではもちろんテストもあるの！\n第五人格が好きな皆なら\n問題もきっと余裕…あれ？ウィリアムさん？\n\n一体何が起きたのかは\nあす7:05に学園に集合して\nアニメを見ようなの！\n\n第1話も見逃し配信でチェックなの！', '제2화 「시험 중에는 조용히」\n\n학원에서는 물론 시험도 있어!\n제5인격을 좋아하는 모두라면\n문제도 분명 쉽겠지… 어라? 윌리엄 씨?\n\n대체 무슨 일이 있었는지는\n내일 7:05에 학원에 모여서\n애니메이션을 보자!\n\n제1화도 다시 보기로 확인해!'],
+    ['jp', '2026年11月 #第五人格座談会 のQ＆A！\n\n今回はゲームの体験関連を中心に\n沢山答えてもらったの！\n\n次回の質問も募集中♪\n\n恒例のテストサーバー\n体験キャンペーンも実施！\nリプライした方\n抽選5名様に招待コードを🎁\n\n〆：12/7', '2026년 11월 #第五人格座談会 의 Q&A!\n\n이번에는 게임 체험 관련을 중심으로\n많이 답변해 주셨어!\n\n다음 질문도 모집 중♪\n\n정례 테스트 서버\n체험 캠페인도 진행!\n답글을 남긴 분\n추첨으로 5명에게 초대 코드를🎁\n\n마감: 12/7'],
+    ['jp', '新サブストーリー「分岐点」\n予告実写PVを公開！\n\n新サバイバー 出版編集者\n別の視点から物語の本質を捉える\n新たな人物が\n12月10日、荘園に姿を現す。\n\n『彼の名前は……』\nロイ・カフィ', '신규 서브 스토리 「분기점」\n실사 예고 PV 공개!\n\n신규 생존자 편집자\n다른 시점에서 이야기의 본질을 포착하는\n새로운 인물이\n12월 10일, 장원에 모습을 드러낸다.\n\n『그의 이름은……』\nRoy Kafe'],
+    ['jp', '🎄情報発表番組🎄\n\n開発サンタチームから\n12月18日にゲームの最新情報を\nクリスマスプレゼントとして\nお届けするのー！\n\nCOAX、ニンフ賞など\n2027年度の最新情報を\n皆さんにプレゼント予定なの！\n\n放送を予約して\n絶対視聴しようなの！\n\n▼予約', '🎄정보 발표 방송🎄\n\n개발자 산타 팀이\n12월 18일 게임 최신 정보를\n크리스마스 선물로\n전해 드릴게!\n\nCOAX, 님프 어워즈 등의\n2027년 최신 정보를\n여러분께 선물할 예정이야!\n\n방송을 예약하고\n꼭 시청하자!\n\n▼ 예약'],
+    ['en', "Dear Visitors, \nHere are our answers from Dev's Q&amp;A! The collection for the next round of Q&amp;A will end on Dec 13. Please, submit your questions via the link below: \n \nLeave your comment and we will pick 5 visitors for the test server code.", '개발자 Q&A 답변을 준비했어요! 다음 Q&A 질문 접수는 12월 13일에 마감됩니다. 아래 링크로 질문을 보내 주세요:\n\n댓글을 남겨 주시면 테스트 서버 코드 당첨자 5명을 선정할게요.'],
+    ['en', "Dear Visitors, \nA special Christmas present is waiting for you! 🎁\nGet ready for a sneak peek at what's coming in 2027, including COA X, the Nymph Awards, and more! 👀 Mark your calendars — December 18 at 18:00 (UTC+8), we're going LIVE with the Identity V Reveal Show.", '특별한 크리스마스 선물이 기다리고 있어요! 🎁\nCOA X, 님프 어워즈 등을 포함한 2027년 소식을 미리 만나 보세요! 👀 12월 18일 18:00(UTC+8)에 Identity V 공개 방송이 생중계되니 달력에 표시해 주세요.'],
+    ['jp', '「PerVade」の皆でライブ後の打ち上げに\n火鍋を食べにきたの！🎤✨\n\n皆で頑張ったご褒美、おいしいのー！', '「PerVade」 멤버들과 라이브 뒤풀이로\n훠궈를 먹으러 왔어! 🎤✨\n\n다 같이 열심히 한 보상, 맛있어!'],
+    ['jp', '全国アニメイトにて\n『#第五人格 IdentityV』\nSweet Collection Ver. フェア\n開催決定なの！\n\n渋谷店では展示コーナーを設けた\nオンリーショップも開催！\n\nバレンタインをイメージした\n甘く華やかな描き下ろしイラストを\n使用したグッズも登場！\nお見逃しなく！\n\n🔽詳細', '전국 애니메이트에서\n『#第五人格 IdentityV』\nSweet Collection Ver. 페어\n개최 결정!\n\n시부야점에서는 전시 코너를 마련한\n온리 숍도 개최!\n\n발렌타인을 테마로 한\n달콤하고 화려한 신작 일러스트 굿즈도 등장!\n놓치지 마세요!\n\n🔽 상세 내용'],
+    ['jp', '2026年ももうあと1カ月で終わり！\n12月のカレンダーをお届けするの🎄\n\n12月10日に新サバイバー\n出版編集者が登場し\nサブストーリー「分岐点」も実装📖\n\n18日には情報発表会もあって\n第五のクリスマスも沢山楽しめるの♪\nお楽しみになのー！', '2026년도 이제 한 달이면 끝이야!\n12월 달력을 전해 줄게🎄\n\n12월 10일 신규 생존자\n편집자가 등장하고\n서브 스토리 「분기점」도 추가돼📖\n\n18일에는 정보 발표회도 있고\n제5인격의 크리스마스도 많이 즐길 수 있어♪\n기대해 줘!'],
+    ['jp', 'お耳が取られちゃう…！？', '귀를 빼앗기겠어…!?'],
+  ];
+  for (const [language, source, expected] of recentTranslationCases) {
+    const actual = translateNotice(source, language).text.trim().replace(/[ \t]+\n/g, '\n');
+    assert(actual === expected, `Recent translation issue regression (${language}): ${actual}`);
+  }
   const englishIssueCases = [
     ['November 26th Maintenance has been completed. Check details here:', '11월 26일 점검이 완료되었습니다. 상세 내용은 여기에서 확인하세요:'],
     ['Log in to claim 40% off Discount Card, alongside the return of the Thanksgiving Costumes!', '로그인해서 40% 할인 카드를 받으세요. 추수감사절 스킨도 돌아왔어요!'],
