@@ -28,7 +28,9 @@ function findGaps(text, language) {
   const translated = translateNotice(cleanPostText(text), language).text;
   const residual = new Set();
   if (language === 'jp') {
-    for (const token of translated.match(/[぀-ヿ一-鿿ｦ-ﾟ]+/g) || []) {
+    // 해시태그는 번역하지 않는 정책이므로 미번역 잔여 표현 판정에서 제외합니다.
+    const withoutHashtags = translated.replace(/[#＃][^\s#＃]+/g, ' ');
+    for (const token of withoutHashtags.match(/[぀-ヿ一-鿿ｦ-ﾟ]+/g) || []) {
       // 조사·어미 한두 글자(な, なの 등)는 규칙 누락이 아니라 문장 말투이므로 제외합니다.
       if (!/^[぀-ゟ]{1,2}$/.test(token)) residual.add(token);
     }
@@ -47,6 +49,25 @@ function findGaps(text, language) {
     }
   }
   return { translated, residual: [...residual] };
+}
+
+function issueTranslationSource(issue) {
+  const body = String(issue?.body || '');
+  const account = body.match(/\(@(IdentityVJP|GameIdentityV|EmmaIdentityVJP)\)/)?.[1];
+  const language = account ? profileTranslation(account === 'GameIdentityV' ? 'en' : account === 'EmmaIdentityVJP' ? 'emma' : 'jp') : null;
+  const original = body.match(/### 원문\s*\r?\n```text\s*\r?\n([\s\S]*?)\r?\n```/)?.[1];
+  return language && original ? { language, original } : null;
+}
+
+// 닫힘 조건: 번역 이슈 라벨 + 자동 생성 템플릿의 원문 + 지원 계정 + 현재 검사기상 잔여 없음.
+// needs-info는 사람 확인이 필요하므로 자동 종료하지 않습니다.
+function canAutoCloseTranslationIssue(issue) {
+  if (!issue || issue.pull_request || !Array.isArray(issue.labels)) return false;
+  const labels = issue.labels.map((label) => typeof label === 'string' ? label : label.name);
+  if (!labels.includes(ISSUE_LABEL) || labels.includes('needs-info')) return false;
+  const source = issueTranslationSource(issue);
+  if (!source) return false;
+  return findGaps(source.original, source.language).residual.length === 0;
 }
 
 async function fetchPosts(code, fetcher = fetch) {
@@ -132,6 +153,36 @@ async function existingPostIds(label = ISSUE_LABEL) {
     if (!issues || issues.length < 100) break;
   }
   return ids;
+}
+
+async function openTranslationIssues() {
+  const all = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const issues = await github('GET', `/issues?labels=${encodeURIComponent(ISSUE_LABEL)}&state=open&per_page=100&page=${page}`);
+    all.push(...(issues || []).filter((issue) => !issue.pull_request));
+    if (!issues || issues.length < 100) break;
+  }
+  return all;
+}
+
+async function closeResolvedTranslationIssues() {
+  const issues = await openTranslationIssues();
+  let closed = 0;
+  for (const issue of issues) {
+    if (!canAutoCloseTranslationIssue(issue)) continue;
+    await github('PATCH', `/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
+    closed += 1;
+    try {
+      await github('POST', `/issues/${issue.number}/comments`, {
+        body: '자동 번역 점검에서 이 이슈의 원문을 현재 규칙으로 다시 검사했고, 미번역 항목이 남지 않아 닫았습니다. 새 누락이 확인되면 이슈를 다시 열어 주세요.',
+      });
+    } catch (error) {
+      console.error(`이슈 #${issue.number}은 닫았지만 안내 댓글은 남기지 못했습니다: ${error.message}`);
+    }
+    console.log(`해결된 번역 이슈 자동 종료: #${issue.number}`);
+  }
+  console.log(`해결된 번역 이슈 ${closed}개 자동 종료`);
+  return closed;
 }
 
 async function ensureLabel(name = ISSUE_LABEL, color = 'fbca04', description = '번역 규칙이 놓친 표현') {
@@ -284,6 +335,7 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (!report.length) {
     console.error('읽은 게시글이 없습니다.');
+    if (!dryRun && failures < ACCOUNTS.length) await closeResolvedTranslationIssues();
     if (failures === ACCOUNTS.length && !dryRun) {
       await raiseOpsAlert('운영 알림: 번역 점검이 X 게시글을 읽지 못함', [
         '일본어·영어·엠마 소식 세 계정 모두에서 게시글을 읽지 못했습니다(점검 서비스 로그의 `::warning` 줄에 원인이 있습니다).',
@@ -313,6 +365,9 @@ async function main(argv = process.argv.slice(2)) {
     console.log(`이슈 생성: ${url}`);
   }
   console.log(`새 이슈 ${created}개`);
+
+  // 현재 규칙에서 미번역 잔여가 사라진 기존 이슈만 종료합니다.
+  await closeResolvedTranslationIssues();
 
   // 새 생존자·감시자 출시 확인
   const knownNames = new Set(Object.values(characters).flat().map((entry) => entry.name));
@@ -391,4 +446,4 @@ function coverageSummary(records) {
   }).join(', ');
 }
 
-module.exports = { appendArchive, coverage, coverageSummary, findGaps, findNewCharacter, issueBody, readArchive, tokenDaysLeft };
+module.exports = { appendArchive, canAutoCloseTranslationIssue, closeResolvedTranslationIssues, coverage, coverageSummary, findGaps, findNewCharacter, issueBody, issueTranslationSource, readArchive, tokenDaysLeft };
